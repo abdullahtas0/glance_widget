@@ -54,6 +54,33 @@ void main() {
       );
     });
 
+    test('after registering, this isolate answers onInteraction (the iOS '
+        'path)', () async {
+      await GlanceWidget.registerInteractivityCallback(_onAction);
+
+      final handle = PluginUtilities.getCallbackHandle(_onAction)!;
+      final reply = await messenger.handlePlatformMessage(
+        glanceBackgroundChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('onInteraction', <String, Object?>{
+            'callbackHandle': handle.toRawHandle(),
+            'action': const <Object?, Object?>{
+              'widgetId': 'counter',
+              'type': 'tap',
+              'timestamp': 1700000000000,
+              'payload': <Object?, Object?>{'actionId': 'increment'},
+            },
+          }),
+        ),
+        null,
+      );
+
+      expect(const StandardMethodCodec().decodeEnvelope(reply!), isTrue);
+      expect(_received.single.actionId, 'increment');
+      expect(_received.single.widgetId, 'counter');
+      glanceBackgroundChannel.setMethodCallHandler(null);
+    });
+
     test('a closure is refused: it has no handle', () async {
       await expectLater(
         GlanceWidget.registerInteractivityCallback((action) async {}),

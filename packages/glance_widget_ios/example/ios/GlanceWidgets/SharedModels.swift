@@ -87,6 +87,8 @@ struct SimpleWidgetData: Codable {
     let deepLinkUri: String?
     let timestamp: Double
     let theme: WidgetThemeData?
+    /// Buttons that run the app's interactivity callback. See `GlanceIntents.swift`.
+    var actions: [GlanceButtonData]? = nil
 
     static var placeholder: SimpleWidgetData {
         SimpleWidgetData(
@@ -104,6 +106,16 @@ struct SimpleWidgetData: Codable {
     }
 }
 
+// MARK: - Buttons
+
+/// A button `GlanceButton` describes in Dart: `id` comes back as the action's
+/// `actionId`, `label` is what the button says.
+struct GlanceButtonData: Codable, Equatable {
+    let id: String
+    let label: String
+    let iconName: String?
+}
+
 // MARK: - Progress Widget Data
 
 struct ProgressWidgetData: Codable {
@@ -117,6 +129,8 @@ struct ProgressWidgetData: Codable {
     let deepLinkUri: String?
     let timestamp: Double
     let theme: WidgetThemeData?
+    /// Buttons that run the app's interactivity callback. See `GlanceIntents.swift`.
+    var actions: [GlanceButtonData]? = nil
 
     static var placeholder: ProgressWidgetData {
         ProgressWidgetData(

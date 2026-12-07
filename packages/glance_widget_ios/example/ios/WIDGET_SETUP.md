@@ -84,6 +84,7 @@ GlanceWidgets/
 ├── GlanceFamily.swift       # Widget family classification (shared)
 ├── AccessoryViews.swift     # Lock screen building blocks (shared)
 ├── GlanceInteractive.swift  # App Intents for in-place taps (shared)
+├── GlanceIntents.swift      # Widget buttons: GlanceActionIntent + GlanceIntentState (shared)
 ├── GlanceLiveActivityWidget.swift  # Live Activity (optional, iOS 16.2+)
 ├── Info.plist               # Extension info
 └── GlanceWidgets.entitlements

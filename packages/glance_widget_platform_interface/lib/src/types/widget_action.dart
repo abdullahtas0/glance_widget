@@ -58,7 +58,7 @@ class GlanceWidgetAction {
       itemId: map['itemId'] as String? ?? payload?['itemId'] as String?,
       value: map['value'] as bool? ?? payload?['value'] as bool?,
       itemIndex: _parseItemIndex(map, payload),
-      actionId: map['actionId'] as String? ?? payload?['actionId'] as String?,
+      actionId: (map['actionId'] ?? payload?['actionId'])?.toString(),
     );
   }
 

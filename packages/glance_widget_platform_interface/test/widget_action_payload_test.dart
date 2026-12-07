@@ -28,5 +28,17 @@ void main() {
       expect(action.actionId, 'increment');
       expect(action.toMap()['actionId'], 'increment');
     });
+
+    test('a numeric button id is read back as text', () {
+      // The iOS queue stores payloads as strings and turns digit-only ones
+      // back into ints on the way out, so a button with id '1' arrives as 1.
+      final action = GlanceWidgetAction.fromMap(<String, dynamic>{
+        'widgetId': 'w',
+        'type': 'tap',
+        'payload': <Object?, Object?>{'actionId': 1},
+      });
+
+      expect(action.actionId, '1');
+    });
   });
 }

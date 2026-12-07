@@ -26,6 +26,14 @@ final _log = Logger('GlanceWidget.Interactivity');
 
 /// Registers [callback] to run on widget interactions.
 ///
+/// On Android the callback runs in a background isolate as soon as the widget
+/// is pressed, even with the app closed. On iOS a widget button runs inside the
+/// widget extension, which cannot start Dart: the press is queued and the
+/// callback runs in the app's isolate the next time the app is opened or woken
+/// in the background, after this has been called again. A change the widget
+/// must show at once has to be made by the extension itself, from App Group
+/// data (see `GlanceIntentState` in the iOS templates).
+///
 /// Throws [ArgumentError] when [callback] is a closure or an instance method:
 /// only top-level and static functions have a handle another isolate can
 /// resolve.
@@ -44,6 +52,10 @@ Future<void> registerGlanceInteractivityCallback(
   final dispatcherHandle = PluginUtilities.getCallbackHandle(
     glanceInteractivityDispatcher,
   )!;
+  // iOS cannot start an isolate from a widget button, so it hands queued
+  // presses to this isolate instead. The handler has to be in place before
+  // the native side learns the handle, which is its signal to start sending.
+  glanceBackgroundChannel.setMethodCallHandler(handleGlanceBackgroundCall);
   await GlancePlatformGuard.guardVoid(
     () => GlanceWidgetPlatform.instance.registerBackgroundCallback(
       dispatcherHandle: dispatcherHandle.toRawHandle(),

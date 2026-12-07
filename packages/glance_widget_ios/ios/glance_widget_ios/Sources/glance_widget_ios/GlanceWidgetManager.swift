@@ -565,11 +565,15 @@ public class GlanceWidgetManager {
     /// what it is handed when there is no listener, so clearing the queue then
     /// would throw the backlog away in silence -- which is exactly the failure
     /// the queue exists to prevent.
-    public func drainPendingActions() {
+    ///
+    /// `evenWithoutListener` is for the interactivity callback: once one is
+    /// registered there is somewhere to deliver to besides the stream, and the
+    /// stream's copy is kept in the undelivered buffer for a later listener.
+    public func drainPendingActions(evenWithoutListener: Bool = false) {
         eventSinkLock.lock()
         let listening = eventSink != nil
         eventSinkLock.unlock()
-        guard listening, storage.isAvailable else { return }
+        guard listening || evenWithoutListener, storage.isAvailable else { return }
 
         let raw = storage.loadDataArray(forKey: GlanceStorageKeys.pendingActions) ?? []
         guard !raw.isEmpty else { return }
@@ -580,13 +584,41 @@ public class GlanceWidgetManager {
         storage.remove(forKey: GlanceStorageKeys.pendingActions)
 
         for action in GlanceActionQueue.decode(raw) {
-            sendActionEvent(
+            let event = GlanceWidgetManager.actionEvent(
                 widgetId: action.widgetId,
                 actionType: action.type,
                 payload: GlanceActionQueue.eventPayload(for: action),
                 occurredAt: Date(timeIntervalSince1970: action.timestamp)
             )
+            deliver(event)
+            drainedActionObserver?(event)
         }
+    }
+
+    /// Told about every action drained from the extension's queue.
+    ///
+    /// The plugin uses this to hand those actions to the interactivity
+    /// callback. Only queued actions are reported: they are the ones the
+    /// extension handled with the app closed, which is what the callback is
+    /// for. A tap that opened the app reaches Dart through the stream alone.
+    public var drainedActionObserver: (([String: Any]) -> Void)?
+
+    /// The event map Dart's `GlanceWidgetAction.fromMap` reads.
+    public static func actionEvent(
+        widgetId: String,
+        actionType: String,
+        payload: [String: Any]?,
+        occurredAt: Date
+    ) -> [String: Any] {
+        var event: [String: Any] = [
+            "widgetId": widgetId,
+            "type": actionType,
+            "timestamp": Int(occurredAt.timeIntervalSince1970 * 1000)
+        ]
+        if let payload = payload {
+            event["payload"] = payload
+        }
+        return event
     }
 
     public func sendActionEvent(
@@ -595,16 +627,16 @@ public class GlanceWidgetManager {
         payload: [String: Any]? = nil,
         occurredAt: Date = Date()
     ) {
-        var event: [String: Any] = [
-            "widgetId": widgetId,
-            "type": actionType,
-            "timestamp": Int(occurredAt.timeIntervalSince1970 * 1000)
-        ]
+        deliver(GlanceWidgetManager.actionEvent(
+            widgetId: widgetId,
+            actionType: actionType,
+            payload: payload,
+            occurredAt: occurredAt
+        ))
+    }
 
-        if let payload = payload {
-            event["payload"] = payload
-        }
-
+    /// Sends [event] to the stream, or keeps it until there is a listener.
+    private func deliver(_ event: [String: Any]) {
         eventSinkLock.lock()
         let sink = eventSink
         if sink == nil {

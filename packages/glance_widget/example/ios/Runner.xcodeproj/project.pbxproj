@@ -19,6 +19,7 @@
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		3CF5C90D282148B9FB4E74FE /* GlanceLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 068CC27DC5236F247248C373 /* GlanceLiveActivityWidget.swift */; };
 		3E0164E9EC6AA5600684477F /* CalendarWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924F4E88395D2D90563A1B5C /* CalendarWidget.swift */; };
+		423E7EE260AA99DABCE2C8F1 /* GlanceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316739534B0305D71AFBC907 /* GlanceIntents.swift */; };
 		44768CEE39B3287F4FDEEC70 /* SimpleWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 169E791C1A90F1C74EE3B381 /* SimpleWidget.swift */; };
 		537AAD732BD32EC5BB21EAD9 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 594939FF96D034239C67062C /* SwiftUI.framework */; };
 		53CB764FFB54B08F0E87EDAC /* CalendarWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924F4E88395D2D90563A1B5C /* CalendarWidget.swift */; };
@@ -33,6 +34,7 @@
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		7919A17D265D02FF7158B106 /* GlanceWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC97395E778FF01710F21B57 /* GlanceWidgets.swift */; };
 		830303B11F198EDF8650676D /* ProgressWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4923F213A38009DC49159D8 /* ProgressWidget.swift */; };
+		8D89BC6FF036D4D87103AB70 /* GlanceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F6A1461B239E9D37804924 /* GlanceIntents.swift */; };
 		8E6BDE5F55ED5B106BE13005 /* GlanceActionURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0C6E6D522EE8318482610D /* GlanceActionURLTests.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
@@ -57,6 +59,7 @@
 		E36F76597DF5865481ED8065 /* GlancePushTokenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C7FDE0EB1D181F5BABAAFD /* GlancePushTokenTests.swift */; };
 		E481DDEBADFECA125B86610B /* GlanceLiveActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 009AEAA30CDBFC4480C05CC4 /* GlanceLiveActivityTests.swift */; };
 		E4FD2B329F15F15DF2150C9F /* GlanceWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC97395E778FF01710F21B57 /* GlanceWidgets.swift */; };
+		EA056C1BD614F5BD5AF1FFA1 /* GlanceIntentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ADA79FF567CF7524B4D041A /* GlanceIntentsTests.swift */; };
 		F0C6CCCBA9D08265083AF578 /* GlanceFamily.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7997B8A7BB274CAD0D78AD3 /* GlanceFamily.swift */; };
 		F3D4A0130095ED57FBC5DD61 /* ImageWidgetFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CDFF641B8C517A46BA3CA7 /* ImageWidgetFitTests.swift */; };
 		F4CDC29953652C5B393B2B63 /* GlanceLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 068CC27DC5236F247248C373 /* GlanceLiveActivityWidget.swift */; };
@@ -113,6 +116,7 @@
 		2017EF9345E0E7A98044E82A /* ListWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListWidget.swift; sourceTree = "<group>"; };
 		216D850EF4DA3E7E0076CD5B /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		29C5AFAD5B5D64676D8E8418 /* GlanceWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GlanceWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		316739534B0305D71AFBC907 /* GlanceIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlanceIntents.swift; sourceTree = "<group>"; };
 		31E1F35F7164B99167A7C7E8 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -141,6 +145,7 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9ADA79FF567CF7524B4D041A /* GlanceIntentsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlanceIntentsTests.swift; sourceTree = "<group>"; };
 		A11CE0AA2F0000000000E002 /* GlanceImageResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceImageResolverTests.swift; sourceTree = "<group>"; };
 		A11CE0AA2F0000000000E004 /* GlanceStorageKeysTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceStorageKeysTests.swift; sourceTree = "<group>"; };
 		A11CE0AA2F0000000000E006 /* GlanceBatchRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceBatchRequestTests.swift; sourceTree = "<group>"; };
@@ -153,6 +158,7 @@
 		A11CE0AA2F0000000000E014 /* GlanceInteractive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlanceInteractive.swift; path = ../../../../glance_widget_ios/example/ios/GlanceWidgets/GlanceInteractive.swift; sourceTree = "<group>"; };
 		A11CE0AA2F0000000000E016 /* GlanceAppGroupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceAppGroupTests.swift; sourceTree = "<group>"; };
 		AC97395E778FF01710F21B57 /* GlanceWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlanceWidgets.swift; sourceTree = "<group>"; };
+		B1F6A1461B239E9D37804924 /* GlanceIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceIntents.swift; path = ../../../../glance_widget_ios/example/ios/GlanceWidgets/GlanceIntents.swift; sourceTree = "<group>"; };
 		B7997B8A7BB274CAD0D78AD3 /* GlanceFamily.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlanceFamily.swift; sourceTree = "<group>"; };
 		BB0C6E6D522EE8318482610D /* GlanceActionURLTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlanceActionURLTests.swift; sourceTree = "<group>"; };
 		C0CDFF641B8C517A46BA3CA7 /* ImageWidgetFitTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ImageWidgetFitTests.swift; sourceTree = "<group>"; };
@@ -211,6 +217,7 @@
 				D16FACB8A66C653D0D50C6A4 /* SharedModels.swift */,
 				169E791C1A90F1C74EE3B381 /* SimpleWidget.swift */,
 				068CC27DC5236F247248C373 /* GlanceLiveActivityWidget.swift */,
+				316739534B0305D71AFBC907 /* GlanceIntents.swift */,
 			);
 			name = GlanceWidgets;
 			path = ../../../glance_widget_ios/example/ios/GlanceWidgets;
@@ -236,6 +243,8 @@
 				68EA636C8AAF3F284D4B929B /* GlanceWidgetRecordTests.swift */,
 				BB0C6E6D522EE8318482610D /* GlanceActionURLTests.swift */,
 				35C7FDE0EB1D181F5BABAAFD /* GlancePushTokenTests.swift */,
+				B1F6A1461B239E9D37804924 /* GlanceIntents.swift */,
+				9ADA79FF567CF7524B4D041A /* GlanceIntentsTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -557,6 +566,7 @@
 				1070CDC9F2018EAD34C2FBC8 /* SharedModels.swift in Sources */,
 				36F823EE8E181CBF782F8920 /* SimpleWidget.swift in Sources */,
 				F4CDC29953652C5B393B2B63 /* GlanceLiveActivityWidget.swift in Sources */,
+				423E7EE260AA99DABCE2C8F1 /* GlanceIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -590,6 +600,8 @@
 				13F53B429941990342A2114D /* GlanceWidgetRecordTests.swift in Sources */,
 				8E6BDE5F55ED5B106BE13005 /* GlanceActionURLTests.swift in Sources */,
 				E36F76597DF5865481ED8065 /* GlancePushTokenTests.swift in Sources */,
+				8D89BC6FF036D4D87103AB70 /* GlanceIntents.swift in Sources */,
+				EA056C1BD614F5BD5AF1FFA1 /* GlanceIntentsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -10,6 +10,9 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
     private var eventSink: FlutterEventSink?
     private let widgetManager: GlanceWidgetManager
 
+    /// Delivers queued widget interactions to the Dart interactivity callback.
+    var interactivity: GlanceInteractivityBridge?
+
     override init() {
         self.widgetManager = GlanceWidgetManager.shared
         super.init()
@@ -25,9 +28,19 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
             binaryMessenger: registrar.messenger()
         )
 
+        let backgroundChannel = FlutterMethodChannel(
+            name: "glance_widget/background",
+            binaryMessenger: registrar.messenger()
+        )
+
         let instance = GlanceWidgetIosPlugin()
         registrar.addMethodCallDelegate(instance, channel: methodChannel)
         eventChannel.setStreamHandler(instance)
+        instance.attachInteractivity { method, arguments in
+            DispatchQueue.main.async {
+                backgroundChannel.invokeMethod(method, arguments: arguments)
+            }
+        }
 
         // Widget taps arrive as URLs. An app that has adopted UIScene gets
         // them through its scene, never through the app delegate, so both
@@ -53,6 +66,31 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
             class_addProtocol(GlanceWidgetIosPlugin.self, proto)
         }
         _ = target.perform(selector, with: instance)
+    }
+
+    /// Routes drained widget interactions through a bridge that sends with
+    /// [invoke].
+    func attachInteractivity(_ invoke: @escaping GlanceInteractivityBridge.Invoke) {
+        let bridge = GlanceInteractivityBridge(invoke: invoke)
+        interactivity = bridge
+        widgetManager.drainedActionObserver = { [weak bridge] event in
+            bridge?.deliver(event)
+        }
+    }
+
+    /// Records the Dart callback and drains the queue to it.
+    ///
+    /// Drained even with no event stream listener: an app that only uses the
+    /// callback never listens, and would otherwise never see a button press.
+    func handleRegisterBackgroundCallback(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let args = call.arguments as? [String: Any],
+              let handle = (args["callbackHandle"] as? NSNumber)?.int64Value else {
+            result(FlutterError(code: "INVALID_ARGS", message: "Missing callbackHandle", details: nil))
+            return
+        }
+        interactivity?.register(callbackHandle: handle)
+        widgetManager.drainPendingActions(evenWithoutListener: true)
+        result(true)
     }
 
     // MARK: - FlutterPlugin
@@ -107,6 +145,8 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
                 message: "\(call.method) is Android only; use configureTimelineRefresh or widget push updates on iOS",
                 details: nil
             ))
+        case "registerBackgroundCallback":
+            handleRegisterBackgroundCallback(call, result: result)
         case "completeWidgetConfiguration":
             // iOS handles configuration differently through the system.
             result(true)

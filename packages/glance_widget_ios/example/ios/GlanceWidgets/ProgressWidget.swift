@@ -158,6 +158,12 @@ struct ProgressWidgetEntryView: View {
                             .foregroundColor(secondaryTextColor)
                             .lineLimit(1)
                     }
+
+                    // Buttons (optional). Each runs `GlanceActionIntent` in
+                    // place; the app is not opened.
+                    if let buttons = entry.data.actions, !buttons.isEmpty {
+                        GlanceButtonRow(widgetId: entry.data.widgetId, buttons: buttons, theme: theme)
+                    }
                 }
                 .padding(dynamicPadding(for: size))
             }
