@@ -25,6 +25,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.glance.widget.android.CornerRadius
+import dev.glance.widget.android.GlancePreviewPublisher
 import dev.glance.widget.android.GlanceTemplateReceiver
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
@@ -54,6 +55,11 @@ class ListGlanceWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             ListWidgetContent(prefs)
         }
+    }
+
+    /** The picker preview on Android 15+, published by `GlancePreviewPublisher`. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { ListWidgetContent(GlancePreviewPublisher.listSample()) }
     }
 
     /**

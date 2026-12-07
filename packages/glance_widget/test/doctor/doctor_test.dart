@@ -75,9 +75,29 @@ void main() {
   setUp(() => project = _Project());
   tearDown(() => project.dispose());
 
-  test('a correctly configured project produces no findings', () {
+  test('a correctly configured project produces no problems', () {
     project.writeHealthy();
-    expect(runDoctor(project.root).findings, isEmpty);
+    // The 2.0-style manifest still declares its receivers; that is reported
+    // as information only.
+    expect(
+      runDoctor(project.root).findings.map((f) => f.severity),
+      everyElement(DoctorSeverity.info),
+    );
+  });
+
+  test('a manifest with no receivers is the 2.1 setup: info, not an error', () {
+    project.writeHealthy();
+    project.write(
+      'android/app/src/main/AndroidManifest.xml',
+      '<manifest><application></application></manifest>',
+    );
+    project.write('android/app/src/main/res/xml/simple_widget_info.xml', '');
+    final report = runDoctor(project.root);
+    expect(report.hasErrors, isFalse);
+    expect(
+      report.findings.map((f) => f.severity),
+      everyElement(DoctorSeverity.info),
+    );
   });
 
   test('reports the Android manifest', () {
@@ -90,8 +110,10 @@ void main() {
       ),
     );
     final findings = runDoctor(project.root).findings;
-    expect(findings, isNotEmpty);
-    expect(findings.first.severity, DoctorSeverity.error);
+    expect(
+      findings.where((f) => f.severity == DoctorSeverity.error),
+      isNotEmpty,
+    );
   });
 
   test('reports a minSdk below what Glance needs', () {
@@ -115,7 +137,7 @@ void main() {
       'ios/GlanceWidgets/GlanceWidgets.entitlements',
       _entitlements('group.com.acme.old'),
     );
-    final findings = runDoctor(project.root).findings;
+    final findings = runDoctor(project.root).problems;
     expect(findings, hasLength(1));
     expect(findings.single.title, contains('different'));
     expect(findings.single.detail, contains('group.com.acme.old'));
@@ -124,7 +146,7 @@ void main() {
   test('reports an extension not entitled to the group it names', () {
     project.writeHealthy();
     project.write('ios/GlanceWidgets/Info.plist', _plist('group.com.acme.old'));
-    final findings = runDoctor(project.root).findings;
+    final findings = runDoctor(project.root).problems;
     expect(findings, hasLength(1));
     expect(findings.single.title, contains('not entitled'));
   });
@@ -136,7 +158,7 @@ void main() {
       '${project.root.path}/ios/GlanceWidgets/Info.plist',
     ).parent.renameSync('${project.root.path}/ios/MyWidgets');
     project.write('ios/MyWidgets/Info.plist', _plist('group.com.acme.app'));
-    expect(runDoctor(project.root).findings, isEmpty);
+    expect(runDoctor(project.root).problems, isEmpty);
   });
 
   test(
@@ -160,7 +182,7 @@ void main() {
 
       final report = runDoctor(project.root);
       expect(report.skipped.join(), contains('Android'));
-      expect(report.findings, isEmpty);
+      expect(report.problems, isEmpty);
     },
   );
 
@@ -171,7 +193,7 @@ void main() {
     ).deleteSync(recursive: true);
     final report = runDoctor(project.root);
     expect(report.skipped.join(), contains('iOS'));
-    expect(report.findings, isEmpty);
+    expect(report.problems, isEmpty);
   });
 
   test('hasErrors is false when only warnings were found', () {
@@ -181,7 +203,7 @@ void main() {
       '<x/>',
     );
     final report = runDoctor(project.root);
-    expect(report.findings.single.severity, DoctorSeverity.warning);
+    expect(report.problems.single.severity, DoctorSeverity.warning);
     expect(report.hasErrors, isFalse);
   });
 

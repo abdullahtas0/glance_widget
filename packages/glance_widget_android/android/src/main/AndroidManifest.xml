@@ -1,6 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The namespace lives in build.gradle.kts; the `package` attribute here was
-     removed in AGP 8. Widget receivers are declared by the host application's
-     manifest, not by this library. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     removed in AGP 8.
+
+     Every template's receiver is declared here and merged into the app, so a
+     Flutter app needs no manifest edits to offer the widgets. To hide a
+     template from the widget picker, override its `glance_enable_<template>`
+     bool (res/values/glance_bools.xml) with false in the app. An app that
+     still declares these receivers itself (the 2.0 setup) merges cleanly:
+     its attributes win. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <receiver
+            android:name="dev.glance.widget.android.templates.SimpleWidgetReceiver"
+            android:enabled="@bool/glance_enable_simple"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/simple_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="dev.glance.widget.android.templates.ProgressWidgetReceiver"
+            android:enabled="@bool/glance_enable_progress"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/progress_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="dev.glance.widget.android.templates.ListWidgetReceiver"
+            android:enabled="@bool/glance_enable_list"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="dev.glance.widget.android.templates.CalendarWidgetReceiver"
+            android:enabled="@bool/glance_enable_calendar"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="dev.glance.widget.android.templates.ImageWidgetReceiver"
+            android:enabled="@bool/glance_enable_image"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/image_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="dev.glance.widget.android.templates.ChartWidgetReceiver"
+            android:enabled="@bool/glance_enable_chart"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/chart_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="dev.glance.widget.android.templates.GaugeWidgetReceiver"
+            android:enabled="@bool/glance_enable_gauge"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/gauge_widget_info" />
+        </receiver>
+    </application>
 </manifest>

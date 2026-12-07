@@ -22,6 +22,10 @@ class DoctorReport {
 
   /// Whether anything found will actually stop a widget working.
   bool get hasErrors => findings.any((f) => f.severity == DoctorSeverity.error);
+
+  /// The findings that need attention: everything but information.
+  List<DoctorFinding> get problems =>
+      findings.where((f) => f.severity != DoctorSeverity.info).toList();
 }
 
 /// Inspects a Flutter project's native setup for the mistakes that fail

@@ -20,91 +20,24 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The deepLinkUri the example's widgets carry. A widget tap
+                 starts it pinned to this app; without a filter answering it
+                 the plugin opens the app through its launch activity. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="glancewidget"/>
+            </intent-filter>
+            <!-- The example has no router: the link is read from the widget
+                 action, not pushed as a Flutter route. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false"/>
         </activity>
 
-        <!-- Simple Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.SimpleWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/simple_widget_info" />
-        </receiver>
-
-        <!-- Progress Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.ProgressWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/progress_widget_info" />
-        </receiver>
-
-        <!-- List Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.ListWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/list_widget_info" />
-        </receiver>
-
-        <!-- Calendar Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.CalendarWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/calendar_widget_info" />
-        </receiver>
-
-        <!-- Image Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.ImageWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/image_widget_info" />
-        </receiver>
-
-        <!-- Chart Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.ChartWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/chart_widget_info" />
-        </receiver>
-
-        <!-- Gauge Widget Receiver -->
-        <receiver
-            android:name="dev.glance.widget.android.templates.GaugeWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/gauge_widget_info" />
-        </receiver>
+        <!-- No widget receivers here: glance_widget_android declares all
+             seven in its own manifest. -->
 
         <meta-data
             android:name="flutterEmbedding"

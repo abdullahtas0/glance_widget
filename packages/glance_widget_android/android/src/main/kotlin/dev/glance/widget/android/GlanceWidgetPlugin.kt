@@ -58,6 +58,8 @@ class GlanceWidgetPlugin :
         // Only loads persisted state. It must not touch the event sinks: other
         // engines in this process may already be listening.
         GlanceWidgetManager.initialize(context)
+        // Android 15+ widget picker previews; at most once a day.
+        GlancePreviewPublisher.publishIfDue(context)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
