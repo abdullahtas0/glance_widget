@@ -29,7 +29,7 @@ class ActiveWidgetIdsTest {
             .edit()
             .putString("active_widget_ids", """["steps","btc","aapl","eth"]""")
             .commit()
-        GlanceWidgetManager.initialize(context, null)
+        GlanceWidgetManager.initialize(context)
     }
 
     @Test
@@ -46,7 +46,7 @@ class ActiveWidgetIdsTest {
             .edit()
             .putString("active_widget_ids", """["eth","aapl","steps","btc"]""")
             .commit()
-        GlanceWidgetManager.initialize(context, null)
+        GlanceWidgetManager.initialize(context)
 
         assertEquals(
             listOf("aapl", "btc", "eth", "steps"),
@@ -81,7 +81,7 @@ class ActiveWidgetIdsTest {
             .edit()
             .putString("active_widget_ids", "[]")
             .commit()
-        GlanceWidgetManager.initialize(context, null)
+        GlanceWidgetManager.initialize(context)
 
         assertEquals(emptyList<String>(), GlanceWidgetManager.getActiveWidgetIds(context))
     }

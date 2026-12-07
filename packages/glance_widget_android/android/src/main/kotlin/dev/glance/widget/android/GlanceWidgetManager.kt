@@ -57,13 +57,42 @@ object GlanceWidgetManager {
     private const val PREFS_NAME = "glance_widget_prefs"
     private const val ACTIVE_WIDGETS_KEY = "active_widget_ids"
 
-    // Managed coroutine scope with SupervisorJob for proper lifecycle management
-    private val supervisorJob = SupervisorJob()
-    private val scope = CoroutineScope(Dispatchers.IO + supervisorJob)
+    /**
+     * Lives as long as the process does, and is never cancelled.
+     *
+     * This object is a process-wide singleton, but a process can host more
+     * than one Flutter engine -- a background isolate, a WorkManager runner,
+     * an add-to-app screen. It used to be cancelled when any engine detached,
+     * which silently killed theme updates, refreshes and the action queue for
+     * every engine still attached. A [SupervisorJob] keeps one failed launch
+     * from taking the others down; nothing else ever needs to stop it.
+     */
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    // Thread-safe event sink management
-    private var eventSink: EventChannel.EventSink? = null
+    /** Whether work launched here still runs. Exposed for tests. */
+    internal val isScopeActive: Boolean get() = scope.isActive
+
+    /**
+     * One sink per attached engine that is listening. Each engine adds and
+     * removes only its own, so one engine going away no longer deafens the
+     * others; events go to every sink.
+     */
+    private val eventSinks = LinkedHashSet<EventChannel.EventSink>()
     private val eventSinkLock = Any()
+
+    private fun hasListener(): Boolean = synchronized(eventSinkLock) { eventSinks.isNotEmpty() }
+
+    /** Delivers [event] to every attached sink. Must run on the main thread. */
+    private fun emit(event: Map<String, Any?>) {
+        val sinks = synchronized(eventSinkLock) { eventSinks.toList() }
+        sinks.forEach { sink ->
+            try {
+                sink.success(event)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to deliver a widget event", e)
+            }
+        }
+    }
 
     // Gson instance for JSON serialization
     private val gson = Gson()
@@ -119,10 +148,7 @@ object GlanceWidgetManager {
     val isDarkKey = booleanPreferencesKey("isDark")
     val useDynamicColorKey = booleanPreferencesKey("useDynamicColor")
 
-    fun initialize(context: Context, sink: EventChannel.EventSink?) {
-        synchronized(eventSinkLock) {
-            eventSink = sink
-        }
+    fun initialize(context: Context) {
         // Load persisted active widget IDs
         loadActiveWidgetIds(context)
         Log.d(TAG, "GlanceWidgetManager initialized")
@@ -136,13 +162,21 @@ object GlanceWidgetManager {
      * preferences the widget process wrote to; without it the queue is left
      * alone rather than discarded.
      */
-    fun setEventSink(sink: EventChannel.EventSink?, context: Context? = null) {
+    fun addEventSink(sink: EventChannel.EventSink, context: Context? = null) {
         synchronized(eventSinkLock) {
-            eventSink = sink
-            Log.d(TAG, "EventSink ${if (sink != null) "set" else "cleared"}")
+            eventSinks.add(sink)
+            Log.d(TAG, "EventSink added (${eventSinks.size} attached)")
         }
-        if (sink != null && context != null) {
+        if (context != null) {
             drainPendingActions(context)
+        }
+    }
+
+    /** Detaches [sink] only; sinks belonging to other engines stay attached. */
+    fun removeEventSink(sink: EventChannel.EventSink) {
+        synchronized(eventSinkLock) {
+            eventSinks.remove(sink)
+            Log.d(TAG, "EventSink removed (${eventSinks.size} attached)")
         }
     }
 
@@ -161,8 +195,7 @@ object GlanceWidgetManager {
      * away in exactly the situation the queue exists for.
      */
     fun drainPendingActions(context: Context) {
-        val listening = synchronized(eventSinkLock) { eventSink != null }
-        if (!listening) return
+        if (!hasListener()) return
 
         scope.launch {
             try {
@@ -177,9 +210,7 @@ object GlanceWidgetManager {
 
                 val events = ActionQueue.decode(stored).map { ActionQueue.eventFor(it) }
                 withContext(Dispatchers.Main) {
-                    synchronized(eventSinkLock) {
-                        events.forEach { event -> eventSink?.success(event) }
-                    }
+                    events.forEach { event -> emit(event) }
                 }
                 Log.d(TAG, "Replayed ${events.size} queued widget actions")
             } catch (e: CancellationException) {
@@ -205,8 +236,7 @@ object GlanceWidgetManager {
         actionType: String,
         payload: Map<String, Any?>? = null
     ) {
-        val listening = synchronized(eventSinkLock) { eventSink != null }
-        if (listening) {
+        if (hasListener()) {
             sendActionEvent(widgetId, actionType, payload)
             return
         }
@@ -231,17 +261,6 @@ object GlanceWidgetManager {
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to queue widget action", e)
             }
-        }
-    }
-
-    /**
-     * Cleans up resources. Call this when the plugin is detached.
-     */
-    fun cleanup() {
-        Log.d(TAG, "Cleaning up GlanceWidgetManager")
-        supervisorJob.cancel()
-        synchronized(eventSinkLock) {
-            eventSink = null
         }
     }
 
@@ -974,19 +993,8 @@ object GlanceWidgetManager {
 
         // Use main dispatcher for UI thread safety
         CoroutineScope(Dispatchers.Main).launch {
-            synchronized(eventSinkLock) {
-                try {
-                    eventSink?.success(event)
-                    Log.d(TAG, "Action event sent: $actionType for widget $widgetId")
-                } catch (e: CancellationException) {
-            // Cancellation is not an update failure. Swallowing it here would
-            // report a cancelled coroutine as a rejected update and break
-            // structured concurrency for every caller upstream.
-            throw e
-        } catch (e: Exception) {
-                    Log.e(TAG, "Failed to send action event", e)
-                }
-            }
+            emit(event)
+            Log.d(TAG, "Action event sent: $actionType for widget $widgetId")
         }
     }
 

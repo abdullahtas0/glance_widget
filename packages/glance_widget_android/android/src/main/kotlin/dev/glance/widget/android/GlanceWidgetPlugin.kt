@@ -46,16 +46,19 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
         )
         eventChannel.setStreamHandler(this)
 
-        // Initialize the widget manager
-        GlanceWidgetManager.initialize(context, eventSink)
+        // Only loads persisted state. It must not touch the event sinks: other
+        // engines in this process may already be listening.
+        GlanceWidgetManager.initialize(context)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         replyScope.cancel()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
+        // Only this engine's sink. The manager is process-wide and another
+        // engine may still be attached and listening.
+        eventSink?.let { GlanceWidgetManager.removeEventSink(it) }
         eventSink = null
-        GlanceWidgetManager.cleanup()
     }
 
     /**
@@ -409,12 +412,13 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        eventSink?.let { GlanceWidgetManager.removeEventSink(it) }
         eventSink = events
-        GlanceWidgetManager.setEventSink(events, context)
+        events?.let { GlanceWidgetManager.addEventSink(it, context) }
     }
 
     override fun onCancel(arguments: Any?) {
+        eventSink?.let { GlanceWidgetManager.removeEventSink(it) }
         eventSink = null
-        GlanceWidgetManager.setEventSink(null)
     }
 }
