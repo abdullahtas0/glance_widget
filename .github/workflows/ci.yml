@@ -13,7 +13,7 @@ concurrency:
 env:
   # Single source of truth for the toolchain. Keep in sync with the `flutter`
   # constraint declared in every package's pubspec.
-  FLUTTER_VERSION: 3.47.2
+  FLUTTER_VERSION: 3.50.0
 
 jobs:
   analyze:
