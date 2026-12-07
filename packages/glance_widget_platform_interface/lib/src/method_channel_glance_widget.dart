@@ -395,6 +395,37 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
     );
   }
 
+  @override
+  Future<bool> requestPinWidget(GlanceTemplate template) async =>
+      await _invokeOrNull<bool>(
+        'requestPinWidget',
+        'Failed to request a widget pin',
+        <String, Object?>{'template': template.name},
+      ) ??
+      false;
+
+  @override
+  Future<List<GlanceInstalledWidget>> getInstalledWidgets() async {
+    final result = await _invokeOrNull<List<Object?>>(
+      'getInstalledWidgets',
+      'Failed to list installed widgets',
+    );
+    return [
+      for (final entry in result ?? const <Object?>[])
+        if (entry is Map) ?GlanceInstalledWidget.fromMap(entry),
+    ];
+  }
+
+  @override
+  Future<GlanceWidgetAction?> initialLaunchAction() async {
+    final result = await _invokeOrNull<Map<Object?, Object?>>(
+      'getInitialLaunchAction',
+      'Failed to read the launch action',
+    );
+    if (result == null) return null;
+    return GlanceWidgetAction.fromMap(Map<String, dynamic>.from(result));
+  }
+
   /// Push tokens and state changes, from iOS.
   static const EventChannel _liveActivityChannel = EventChannel(
     'glance_widget/live_activity_tokens',
@@ -614,10 +645,7 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   }) => _mutate(
     'completeWidgetConfiguration',
     'Failed to complete widget configuration',
-    <String, Object?>{
-      'widgetId': widgetId,
-      'appWidgetId': ?appWidgetId,
-    },
+    <String, Object?>{'widgetId': widgetId, 'appWidgetId': ?appWidgetId},
   );
 
   @override

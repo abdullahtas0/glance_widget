@@ -205,6 +205,26 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
     );
   }
 
+  /// Asks the launcher to let the user place a [template] widget.
+  ///
+  /// Android 8+ with a launcher that supports pinning; answers whether the
+  /// system dialog was shown, not whether the user accepted. iOS has no such
+  /// API and answers false.
+  Future<bool> requestPinWidget(GlanceTemplate template) {
+    throw UnimplementedError('requestPinWidget() has not been implemented.');
+  }
+
+  /// The widgets the user has placed.
+  Future<List<GlanceInstalledWidget>> getInstalledWidgets() {
+    throw UnimplementedError('getInstalledWidgets() has not been implemented.');
+  }
+
+  /// The widget interaction that launched the app, or null when the app was
+  /// not started from a widget.
+  Future<GlanceWidgetAction?> initialLaunchAction() {
+    throw UnimplementedError('initialLaunchAction() has not been implemented.');
+  }
+
   /// Push tokens and state changes of the app's Live Activities.
   ///
   /// Empty on platforms without Live Activities.

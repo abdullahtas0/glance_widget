@@ -53,6 +53,7 @@ export 'package:glance_widget_platform_interface/glance_widget_platform_interfac
         GaugeType,
         GlanceTheme,
         GlanceWidgetAction,
+        GlanceInstalledWidget,
         GlanceWidgetUpdate,
         GlanceWidgetBatchFailure,
         GlanceWidgetBatchException,

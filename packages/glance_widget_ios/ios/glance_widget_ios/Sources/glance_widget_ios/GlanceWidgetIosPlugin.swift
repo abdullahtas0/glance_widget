@@ -10,6 +10,28 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
     private var eventSink: FlutterEventSink?
     private let widgetManager: GlanceWidgetManager
 
+    /// The widget tap that launched the app, if one did.
+    ///
+    /// A URL that arrives before the app first becomes active is the one that
+    /// started it; anything later is a tap on an app already running.
+    private(set) static var initialLaunchAction: [String: Any]?
+    private static var hasBecomeActive = false
+
+    static func recordLaunch(_ event: [String: Any]) {
+        guard !hasBecomeActive, initialLaunchAction == nil else { return }
+        initialLaunchAction = event
+    }
+
+    static func markLaunched() {
+        hasBecomeActive = true
+    }
+
+    /// Resets the launch record. For tests.
+    static func resetLaunchRecord() {
+        initialLaunchAction = nil
+        hasBecomeActive = false
+    }
+
     /// Delivers queued widget interactions to the Dart interactivity callback.
     var interactivity: GlanceInteractivityBridge?
 
@@ -150,6 +172,25 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
                 message: "\(call.method) is Android only; use configureTimelineRefresh or widget push updates on iOS",
                 details: nil
             ))
+        case "requestPinWidget":
+            // iOS has no API for an app to place a widget; the user adds it
+            // from the home screen.
+            result(false)
+        case "getInstalledWidgets":
+            WidgetCenter.shared.getCurrentConfigurations { outcome in
+                let widgets: [[String: Any]]
+                switch outcome {
+                case .success(let infos):
+                    widgets = infos.compactMap {
+                        GlanceInstalledWidget.map(kind: $0.kind, family: String(describing: $0.family))
+                    }
+                case .failure:
+                    widgets = []
+                }
+                DispatchQueue.main.async { result(widgets) }
+            }
+        case "getInitialLaunchAction":
+            result(GlanceWidgetIosPlugin.initialLaunchAction)
         case "registerBackgroundCallback":
             handleRegisterBackgroundCallback(call, result: result)
         case "completeWidgetConfiguration":
@@ -605,6 +646,7 @@ extension GlanceWidgetIosPlugin {
     /// the user ticking a box on the lock screen, and the app being resumed
     /// with the same Dart listener still attached.
     public func applicationDidBecomeActive(_ application: UIApplication) {
+        GlanceWidgetIosPlugin.markLaunched()
         widgetManager.drainPendingActions()
     }
 
@@ -623,6 +665,14 @@ extension GlanceWidgetIosPlugin {
     @discardableResult
     func handleWidgetURL(_ url: URL) -> Bool {
         guard let action = GlanceActionURL.parse(url) else { return false }
+        GlanceWidgetIosPlugin.recordLaunch(
+            GlanceWidgetManager.actionEvent(
+                widgetId: action.widgetId,
+                actionType: action.type,
+                payload: action.eventPayload,
+                occurredAt: Date()
+            )
+        )
         widgetManager.sendActionEvent(
             widgetId: action.widgetId,
             actionType: action.type,
@@ -672,6 +722,7 @@ extension GlanceWidgetIosPlugin {
     /// The scene counterpart of `applicationDidBecomeActive(_:)`.
     @objc(sceneDidBecomeActive:)
     public func sceneDidBecomeActive(_ scene: UIScene) {
+        GlanceWidgetIosPlugin.markLaunched()
         widgetManager.drainPendingActions()
     }
 }

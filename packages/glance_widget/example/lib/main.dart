@@ -165,6 +165,19 @@ class _HomePageState extends State<HomePage>
   }
 
   void _setupWidgetActions() {
+    // A tap that started the app went by before this listener existed.
+    GlanceWidget.initialLaunchAction().then((action) {
+      if (action != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Opened from ${action.widgetId}: ${action.type.name}',
+            ),
+            backgroundColor: const Color(0xFF2A2A3E),
+          ),
+        );
+      }
+    });
     _actionSubscription = GlanceWidget.onAction.listen((action) {
       if (!mounted) return;
 
@@ -894,6 +907,19 @@ class _HomePageState extends State<HomePage>
           onPressed: () => _run('Counter widget', setUpCounterWidget),
           icon: const Icon(Icons.add_box_outlined),
           label: const Text('Set up counter widget'),
+        ),
+        const SizedBox(height: 8),
+        // Android only: the launcher shows its "add widget" dialog. The new
+        // widget picks up the counter, the newest Simple data sent.
+        OutlinedButton.icon(
+          onPressed: () => _run('Pin widget', () async {
+            final shown = await GlanceWidget.requestPinWidget(
+              GlanceTemplate.simple,
+            );
+            if (!shown) throw StateError('This launcher cannot pin widgets');
+          }),
+          icon: const Icon(Icons.push_pin_outlined),
+          label: const Text('Add to home screen'),
         ),
       ],
     );

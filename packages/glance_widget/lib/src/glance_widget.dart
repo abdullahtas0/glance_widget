@@ -638,6 +638,45 @@ class GlanceWidget {
     );
   }
 
+  /// Asks the launcher to let the user place a [template] widget.
+  ///
+  /// Android 8+ only, and only with a launcher that supports pinning. Answers
+  /// whether the system dialog was shown -- not whether the user accepted;
+  /// watch [getInstalledWidgets] for that. The new widget shows the newest
+  /// data you have sent for its template. iOS has no way for an app to place
+  /// a widget and answers `false`: point the user at the home screen instead.
+  static Future<bool> requestPinWidget(GlanceTemplate template) {
+    return GlancePlatformGuard.guard(
+      () => _platform.requestPinWidget(template),
+      false,
+    );
+  }
+
+  /// The widgets the user has placed.
+  ///
+  /// On Android each entry has its `appWidgetId`, size, and the `widgetId` it
+  /// shows. On iOS each has its template and family; the `widgetId` lives in
+  /// the widget's own configuration and is not reported. Empty on platforms
+  /// without widgets.
+  static Future<List<GlanceInstalledWidget>> getInstalledWidgets() {
+    return GlancePlatformGuard.guard(
+      () => _platform.getInstalledWidgets(),
+      const <GlanceInstalledWidget>[],
+    );
+  }
+
+  /// The widget interaction that launched the app, or null.
+  ///
+  /// A tap that starts the app is also sent on [onAction], but usually before
+  /// the app has subscribed to it. Ask this once at startup to route to the
+  /// right screen.
+  static Future<GlanceWidgetAction?> initialLaunchAction() {
+    return GlancePlatformGuard.guard(
+      () => _platform.initialLaunchAction(),
+      null,
+    );
+  }
+
   /// Push tokens and state changes of your Live Activities.
   ///
   /// A [LiveActivityEventType.pushToken] event carries the token for one

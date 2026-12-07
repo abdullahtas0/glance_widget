@@ -316,6 +316,26 @@ class GlanceWidgetPlugin :
                 result.success(true)
             }
 
+            "requestPinWidget" -> {
+                val template = call.argument<String>("template")
+                if (template == null) {
+                    result.error("INVALID_ARGS", "Missing template", null)
+                } else {
+                    result.success(InstalledWidgets.requestPin(context, template))
+                }
+            }
+
+            "getInstalledWidgets" -> {
+                replyScope.launch {
+                    val widgets = withContext(Dispatchers.IO) { InstalledWidgets.list(context) }
+                    result.success(widgets)
+                }
+            }
+
+            "getInitialLaunchAction" -> {
+                result.success(GlanceWidgetManager.initialLaunchAction)
+            }
+
             "getActiveWidgetIds" -> {
                 val ids = GlanceWidgetManager.getActiveWidgetIds(context)
                 result.success(ids)

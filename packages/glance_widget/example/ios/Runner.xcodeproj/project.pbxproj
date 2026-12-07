@@ -10,6 +10,7 @@
 		06486A12AB01400BC19ADA0B /* ImageWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9363794AF692A7D6B3D1A139 /* ImageWidget.swift */; };
 		095FCB8D8E3718213F1F7BC3 /* GlanceInteractive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E57BF49D7D837AEA7A8AB5 /* GlanceInteractive.swift */; };
 		0E36DBD8DA5C6EE5FEE828FC /* ChartWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BBF8CA3D8D4A530192392E /* ChartWidget.swift */; };
+		101B1E428786EE14C9801CF0 /* GlanceLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CE61D914B106DF713E3D86E /* GlanceLaunchTests.swift */; };
 		1070CDC9F2018EAD34C2FBC8 /* SharedModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D16FACB8A66C653D0D50C6A4 /* SharedModels.swift */; };
 		13F53B429941990342A2114D /* GlanceWidgetRecordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68EA636C8AAF3F284D4B929B /* GlanceWidgetRecordTests.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
@@ -132,6 +133,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		7CE61D914B106DF713E3D86E /* GlanceLaunchTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlanceLaunchTests.swift; sourceTree = "<group>"; };
 		8B9408B4FB8244E35D6776FE /* GaugeWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GaugeWidget.swift; sourceTree = "<group>"; };
 		8DCF156AB02955F11C1624E9 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		8EFBAF375A5F948BF65EF036 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
@@ -245,6 +247,7 @@
 				35C7FDE0EB1D181F5BABAAFD /* GlancePushTokenTests.swift */,
 				B1F6A1461B239E9D37804924 /* GlanceIntents.swift */,
 				9ADA79FF567CF7524B4D041A /* GlanceIntentsTests.swift */,
+				7CE61D914B106DF713E3D86E /* GlanceLaunchTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -602,6 +605,7 @@
 				E36F76597DF5865481ED8065 /* GlancePushTokenTests.swift in Sources */,
 				8D89BC6FF036D4D87103AB70 /* GlanceIntents.swift in Sources */,
 				EA056C1BD614F5BD5AF1FFA1 /* GlanceIntentsTests.swift in Sources */,
+				101B1E428786EE14C9801CF0 /* GlanceLaunchTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
