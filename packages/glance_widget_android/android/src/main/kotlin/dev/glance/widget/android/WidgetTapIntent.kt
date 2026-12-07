@@ -41,7 +41,12 @@ object WidgetTapIntent {
         indexName: String = "index"
     ): Action {
         if (deepLinkUri != null) {
-            return actionStartActivity(deepLinkIntent(context, deepLinkUri, widgetId, actionType, index, indexName))
+            val link = deepLinkIntent(context, deepLinkUri, widgetId, actionType, index, indexName)
+            // A link no activity of this app answers would make the tap do
+            // nothing at all. Open the app instead; the tap is still reported.
+            if (context.packageManager.resolveActivity(link, 0) != null) {
+                return actionStartActivity(link)
+            }
         }
         val launch = launchIntent(context, widgetId, actionType, index, indexName)
         return when {

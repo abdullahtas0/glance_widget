@@ -86,6 +86,53 @@ class WidgetTapTest {
     }
 
     @Test
+    fun `a deep link nothing in the app answers opens the app instead`() = runGlanceAppWidgetUnitTest {
+        setContext(context)
+        setAppWidgetSize(DpSize(180.dp, 110.dp))
+        provideComposable {
+            SimpleWidgetContent(
+                mutablePreferencesOf(
+                    GlanceWidgetManager.widgetIdKey to "btc",
+                    GlanceWidgetManager.titleKey to "BTC",
+                    GlanceWidgetManager.valueKey to "64120",
+                    GlanceWidgetManager.deepLinkUriKey to "unhandled://detail/7"
+                )
+            )
+        }
+        onNode(hasStartActivityClickAction(WidgetTapIntent.launchIntent(context, "btc", "tap")!!))
+            .assertExists()
+    }
+
+    @Test
+    fun `a deep link the app answers is started as the link`() = runGlanceAppWidgetUnitTest {
+        val detail = ComponentName(context.packageName, "test.DetailActivity")
+        val pm = shadowOf(context.packageManager)
+        pm.addActivityIfNotPresent(detail)
+        pm.addIntentFilterForActivity(
+            detail,
+            IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataScheme("myapp")
+            }
+        )
+        setContext(context)
+        setAppWidgetSize(DpSize(180.dp, 110.dp))
+        provideComposable {
+            SimpleWidgetContent(
+                mutablePreferencesOf(
+                    GlanceWidgetManager.widgetIdKey to "btc",
+                    GlanceWidgetManager.titleKey to "BTC",
+                    GlanceWidgetManager.valueKey to "64120",
+                    GlanceWidgetManager.deepLinkUriKey to "myapp://detail/7"
+                )
+            )
+        }
+        onNode(
+            hasStartActivityClickAction(WidgetTapIntent.deepLinkIntent(context, "myapp://detail/7", "btc"))
+        ).assertExists()
+    }
+
+    @Test
     fun `the plugin's read of the intent queues a tap when nobody listens`() {
         val intent = WidgetTapIntent.launchIntent(context, "btc", "itemTap", index = 2)
 
