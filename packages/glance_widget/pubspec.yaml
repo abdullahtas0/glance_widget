@@ -1,6 +1,6 @@
 name: glance_widget
 description: Home screen & lock screen widgets and Live Activities (Dynamic Island) for Flutter — ready-made templates, Jetpack Glance + WidgetKit, one-command setup.
-version: 2.0.0
+version: 2.1.0
 homepage: https://github.com/abdullahtas0/glance_widget
 repository: https://github.com/abdullahtas0/glance_widget/tree/master/packages/glance_widget
 issue_tracker: https://github.com/abdullahtas0/glance_widget/issues
@@ -30,9 +30,9 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  glance_widget_platform_interface: ^2.0.0
-  glance_widget_android: ^2.0.0
-  glance_widget_ios: ^2.0.0
+  glance_widget_platform_interface: ^2.1.0
+  glance_widget_android: ^2.1.0
+  glance_widget_ios: ^2.1.0
   logging: ^1.3.0
 
 dev_dependencies:
