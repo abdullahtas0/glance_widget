@@ -550,6 +550,19 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   );
 
   @override
+  Future<void> registerBackgroundCallback({
+    required int dispatcherHandle,
+    required int callbackHandle,
+  }) => _mutate(
+    'registerBackgroundCallback',
+    'Failed to register the interactivity callback',
+    <String, Object?>{
+      'dispatcherHandle': dispatcherHandle,
+      'callbackHandle': callbackHandle,
+    },
+  );
+
+  @override
   Future<void> completeWidgetConfiguration(String widgetId) => _mutate(
     'completeWidgetConfiguration',
     'Failed to complete widget configuration',

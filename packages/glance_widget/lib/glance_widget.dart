@@ -72,6 +72,8 @@ export 'src/controllers/simple_widget_controller.dart';
 export 'src/debounced_widget_controller.dart';
 export 'src/glance_background.dart';
 export 'src/glance_config.dart';
+export 'src/glance_interactivity.dart'
+    show GlanceInteractionCallback, glanceInteractivityDispatcher;
 // Core
 export 'src/glance_widget.dart';
 // Controllers

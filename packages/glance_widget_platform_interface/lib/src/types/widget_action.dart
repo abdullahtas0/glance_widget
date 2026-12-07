@@ -30,13 +30,20 @@ class GlanceWidgetAction {
     this.itemId,
     this.value,
     this.itemIndex,
+    this.actionId,
   });
 
   /// Rebuilds an action from the map delivered over the event channel.
   ///
   /// An unrecognised `type` falls back to [GlanceActionType.tap].
   factory GlanceWidgetAction.fromMap(Map<String, dynamic> map) {
-    final payload = map['payload'] as Map<String, dynamic>?;
+    // The standard codec delivers nested maps as Map<Object?, Object?>, so a
+    // plain cast to Map<String, dynamic> threw for every action that carried
+    // a payload -- a list row, a checkbox, a button.
+    final rawPayload = map['payload'];
+    final payload = rawPayload is Map
+        ? Map<String, dynamic>.from(rawPayload)
+        : null;
 
     return GlanceWidgetAction(
       widgetId: map['widgetId'] as String,
@@ -51,6 +58,7 @@ class GlanceWidgetAction {
       itemId: map['itemId'] as String? ?? payload?['itemId'] as String?,
       value: map['value'] as bool? ?? payload?['value'] as bool?,
       itemIndex: _parseItemIndex(map, payload),
+      actionId: map['actionId'] as String? ?? payload?['actionId'] as String?,
     );
   }
 
@@ -74,6 +82,12 @@ class GlanceWidgetAction {
 
   /// Optional index for list item interactions.
   final int? itemIndex;
+
+  /// Which button was pressed, for a widget with action buttons.
+  ///
+  /// The `id` of the `GlanceButton` the user pressed; `null` for every other
+  /// interaction.
+  final String? actionId;
 
   /// Parses the itemIndex from either the top-level map or the payload.
   static int? _parseItemIndex(
@@ -100,6 +114,7 @@ class GlanceWidgetAction {
     if (itemId != null) 'itemId': itemId,
     if (value != null) 'value': value,
     if (itemIndex != null) 'itemIndex': itemIndex,
+    if (actionId != null) 'actionId': actionId,
   };
 
   @override
@@ -108,5 +123,6 @@ class GlanceWidgetAction {
       '${itemId != null ? ', itemId: $itemId' : ''}'
       '${value != null ? ', value: $value' : ''}'
       '${itemIndex != null ? ', itemIndex: $itemIndex' : ''}'
+      '${actionId != null ? ', actionId: $actionId' : ''}'
       ')';
 }

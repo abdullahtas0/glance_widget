@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:glance_widget/src/glance_config.dart';
+import 'package:glance_widget/src/glance_interactivity.dart';
 import 'package:glance_widget/src/platform_guard.dart';
 import 'package:glance_widget_platform_interface/glance_widget_platform_interface.dart';
 
@@ -70,6 +71,29 @@ class GlanceWidget {
   /// if (GlanceWidget.isSupported) AddWidgetButton(),
   /// ```
   static bool get isSupported => GlanceConfig.isSupported;
+
+  /// Runs [callback] whenever a widget is interacted with -- a button, a
+  /// checkbox, a tap -- including while the app is closed.
+  ///
+  /// [callback] must be a top-level or static function, or an [ArgumentError]
+  /// is thrown. On Android it runs at once in a background isolate. On iOS a
+  /// closed app cannot run Dart, so interactions are queued and the callback
+  /// runs when the app next starts; an immediate visual change belongs in the
+  /// widget's App Intent instead (see the iOS setup guide).
+  ///
+  /// ```dart
+  /// @pragma('vm:entry-point')
+  /// Future<void> onWidgetAction(GlanceWidgetAction action) async {
+  ///   if (action.type == GlanceActionType.button) {
+  ///     await GlanceWidget.simple(id: action.widgetId, title: 'Count', value: '1');
+  ///   }
+  /// }
+  ///
+  /// await GlanceWidget.registerInteractivityCallback(onWidgetAction);
+  /// ```
+  static Future<void> registerInteractivityCallback(
+    GlanceInteractionCallback callback,
+  ) => registerGlanceInteractivityCallback(callback);
 
   /// Updates a Simple Widget with title, value, and optional subtitle.
   ///

@@ -396,6 +396,23 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
     );
   }
 
+  /// Stores the handles the native side needs to run Dart in the background
+  /// when a widget is interacted with.
+  ///
+  /// [dispatcherHandle] is the raw `CallbackHandle` of the package's
+  /// background entry point; [callbackHandle] is the app's own top-level
+  /// callback. Android starts a headless engine with the first and hands it
+  /// the second; iOS delivers queued interactions to it the next time Dart
+  /// runs. Call this through `GlanceWidget.registerInteractivityCallback`.
+  Future<void> registerBackgroundCallback({
+    required int dispatcherHandle,
+    required int callbackHandle,
+  }) {
+    throw UnimplementedError(
+      'registerBackgroundCallback() has not been implemented.',
+    );
+  }
+
   /// Marks widget configuration as complete.
   ///
   /// Call this after the user has finished configuring a widget
