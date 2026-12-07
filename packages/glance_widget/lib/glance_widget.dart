@@ -41,6 +41,7 @@ export 'package:glance_widget_platform_interface/glance_widget_platform_interfac
         ProgressType,
         ListWidgetData,
         GlanceListItem,
+        GlanceButton,
         ImageWidgetData,
         ImageFit,
         ChartWidgetData,

@@ -26,6 +26,7 @@ import dev.glance.widget.android.widgetColors
 import dev.glance.widget.android.WidgetSizeClass
 import dev.glance.widget.android.WidgetSlots
 import dev.glance.widget.android.WidgetTypeScale
+import dev.glance.widget.android.WidgetActionButtons
 import dev.glance.widget.android.WidgetTapIntent
 
 /**
@@ -128,6 +129,8 @@ internal fun SimpleWidgetContent(prefs: Preferences) {
                     )
                 }
             }
+
+            WidgetActionButtons(prefs, widgetId, sizeClass, colors)
         }
     }
 }

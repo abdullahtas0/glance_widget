@@ -139,6 +139,15 @@ object GlanceWidgetManager {
     // Deep link key
     val deepLinkUriKey = stringPreferencesKey("deepLinkUri")
 
+    // Action buttons (Simple and Progress), as JSON: [{"id":..,"label":..}]
+    val actionsKey = stringPreferencesKey("actions")
+
+    /** Stores the buttons in [raw], or clears them when the update has none. */
+    internal fun writeActions(prefs: MutablePreferences, raw: Any?) {
+        val buttons = WidgetButtons.fromWire(raw)
+        if (buttons.isEmpty()) prefs.remove(actionsKey) else prefs[actionsKey] = WidgetButtons.encode(buttons)
+    }
+
     // Theme keys
     val backgroundColorKey = intPreferencesKey("backgroundColor")
     val textColorKey = intPreferencesKey("textColor")
@@ -426,6 +435,7 @@ object GlanceWidgetManager {
                         (data["subtitleColor"] as? Number)?.let { this[subtitleColorKey] = it.toInt() }
                         data["iconName"]?.let { this[iconNameKey] = it as String }
                         data["deepLinkUri"]?.let { this[deepLinkUriKey] = it as String }
+                        writeActions(this, data["actions"])
                         this[timestampKey] = System.currentTimeMillis()
 
                         // Apply theme if provided
@@ -504,6 +514,7 @@ object GlanceWidgetManager {
                         (data["progressColor"] as? Number)?.let { this[progressColorKey] = it.toInt() }
                         (data["trackColor"] as? Number)?.let { this[trackColorKey] = it.toInt() }
                         data["deepLinkUri"]?.let { this[deepLinkUriKey] = it as String }
+                        writeActions(this, data["actions"])
                         this[timestampKey] = System.currentTimeMillis()
 
                         // Apply theme if provided

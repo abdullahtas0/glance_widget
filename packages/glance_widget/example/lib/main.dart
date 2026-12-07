@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:glance_widget/glance_widget.dart';
+import 'package:glance_widget_example/counter_widget.dart';
 import 'package:glance_widget_example/live_activity_page.dart';
 import 'package:glance_widget_example/preview_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -262,6 +263,18 @@ class _HomePageState extends State<HomePage>
       _realtimeTimer?.cancel();
       _realtimeTimer = null;
       _cryptoController?.flush();
+    }
+  }
+
+  /// Runs [action] and reports a failure instead of letting it vanish.
+  Future<void> _run(String label, Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label failed: $e')));
     }
   }
 
@@ -657,6 +670,14 @@ class _HomePageState extends State<HomePage>
           ),
           const SizedBox(height: 16),
           _buildSection(
+            title: 'Interactive Counter',
+            subtitle: 'Buttons that run Dart, even with the app closed',
+            icon: Icons.touch_app,
+            color: Colors.teal,
+            child: _buildCounterDemo(),
+          ),
+          const SizedBox(height: 16),
+          _buildSection(
             title: 'Progress Widget',
             subtitle: 'Downloads, goals, tasks',
             icon: Icons.downloading,
@@ -849,6 +870,26 @@ class _HomePageState extends State<HomePage>
   }
 
   // ── SIMPLE WIDGET DEMO ──
+
+  Widget _buildCounterDemo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Adds a Simple widget with -1 / +1 / Reset buttons. A press runs '
+          'onCounterAction in a background isolate on Android, and when the '
+          'app next opens on iOS.',
+          style: TextStyle(fontSize: 13, color: Colors.grey[400]),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          onPressed: () => _run('Counter widget', setUpCounterWidget),
+          icon: const Icon(Icons.add_box_outlined),
+          label: const Text('Set up counter widget'),
+        ),
+      ],
+    );
+  }
 
   Widget _buildSimpleWidgetDemo() {
     return Column(

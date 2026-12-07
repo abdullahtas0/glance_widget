@@ -50,11 +50,16 @@ class ToggleListItemAction : ActionCallback {
         ListGlanceWidget().update(context, glanceId)
 
         val newValue = checked ?: return
+        val payload = mapOf<String, Any?>("itemIndex" to index, "value" to newValue)
         GlanceWidgetManager.recordActionEvent(
             context = context,
             widgetId = widgetId,
             actionType = "checkboxToggle",
-            payload = mapOf("itemIndex" to index, "value" to newValue)
+            payload = payload
+        )
+        GlanceBackgroundExecutor.dispatch(
+            context,
+            GlanceBackgroundExecutor.eventFor(widgetId, "checkboxToggle", payload)
         )
     }
 

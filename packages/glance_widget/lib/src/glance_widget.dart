@@ -122,6 +122,7 @@ class GlanceWidget {
     Color? subtitleColor,
     String? iconName,
     String? deepLinkUri,
+    List<GlanceButton>? actions,
     GlanceTheme? theme,
   }) {
     return GlancePlatformGuard.guardVoid(
@@ -134,6 +135,7 @@ class GlanceWidget {
           subtitleColor: subtitleColor,
           iconName: iconName,
           deepLinkUri: deepLinkUri,
+          actions: actions,
         ),
         theme: theme,
       ),
@@ -210,6 +212,7 @@ class GlanceWidget {
     Color? progressColor,
     Color? trackColor,
     String? deepLinkUri,
+    List<GlanceButton>? actions,
     GlanceTheme? theme,
   }) {
     return GlancePlatformGuard.guardVoid(
@@ -223,6 +226,7 @@ class GlanceWidget {
           progressColor: progressColor,
           trackColor: trackColor,
           deepLinkUri: deepLinkUri,
+          actions: actions,
         ),
         theme: theme,
       ),

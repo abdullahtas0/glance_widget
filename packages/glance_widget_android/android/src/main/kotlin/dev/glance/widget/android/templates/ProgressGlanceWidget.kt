@@ -27,6 +27,7 @@ import dev.glance.widget.android.widgetColors
 import dev.glance.widget.android.WidgetSizeClass
 import dev.glance.widget.android.WidgetSlots
 import dev.glance.widget.android.WidgetTypeScale
+import dev.glance.widget.android.WidgetActionButtons
 import dev.glance.widget.android.WidgetTapIntent
 
 /**
@@ -137,6 +138,8 @@ internal fun ProgressWidgetContent(prefs: Preferences) {
                         )
                     }
                 }
+
+                WidgetActionButtons(prefs, widgetId, sizeClass, colors)
             }
         } else {
             // Circular progress layout
@@ -208,6 +211,8 @@ internal fun ProgressWidgetContent(prefs: Preferences) {
                         )
                     }
                 }
+
+                WidgetActionButtons(prefs, widgetId, sizeClass, colors)
             }
         }
     }

@@ -290,6 +290,17 @@ class GlanceWidgetPlugin :
                 replyWith(result) { GlanceWidgetManager.refreshAll(context) }
             }
 
+            "registerBackgroundCallback" -> {
+                val dispatcher = (call.argument<Any>("dispatcherHandle") as? Number)?.toLong()
+                val callback = (call.argument<Any>("callbackHandle") as? Number)?.toLong()
+                if (dispatcher != null && callback != null) {
+                    GlanceBackgroundExecutor.saveHandles(context, dispatcher, callback)
+                    result.success(true)
+                } else {
+                    result.error("INVALID_ARGS", "Missing dispatcherHandle or callbackHandle", null)
+                }
+            }
+
             "getWidgetPushToken" -> {
                 // Widget push updates are an iOS 26 feature; Android has no
                 // token to give. Documented as null rather than an error.
