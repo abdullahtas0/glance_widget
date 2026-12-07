@@ -99,8 +99,12 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.runtime:runtime")
 
-    // Glance for app widgets
-    implementation("androidx.glance:glance-appwidget:1.2.0")
+    // Glance for app widgets. `api`, not `implementation`: the template
+    // receivers are public classes extending GlanceAppWidgetReceiver, and an
+    // app's release lint (lintVitalRelease, "Instantiatable") must be able to
+    // walk that hierarchy to BroadcastReceiver when the app's manifest names
+    // one of them.
+    api("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
 
     // Coroutines
