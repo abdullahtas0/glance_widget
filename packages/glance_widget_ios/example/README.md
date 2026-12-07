@@ -11,21 +11,20 @@ The runnable example is the one in the app-facing package —
 // Nothing here mentions this package. That is the point of endorsement.
 import 'package:glance_widget/glance_widget.dart';
 
-await GlanceWidget.updateSimpleWidget(
-  const SimpleWidgetData(
-    widgetId: 'crypto_btc',
-    title: 'Bitcoin',
-    value: r'$67,432',
-    subtitle: '+2.4%',
-  ),
+await GlanceWidget.simple(
+  id: 'crypto_btc',
+  title: 'Bitcoin',
+  value: r'$67,432',
+  subtitle: '+2.4%',
 );
 ```
 
 ## The Swift half of the example lives here
 
 Unlike Android, iOS cannot render a widget from a package: a widget extension is
-a target in *your* Xcode project, so its SwiftUI has to be a file you own. The
-templates you copy into it are in [`ios/GlanceWidgets/`](ios/GlanceWidgets)
+a target in *your* Xcode project, so its SwiftUI has to be a file you own.
+`dart run glance_widget:setup` creates that target and copies the templates
+into it. They are the files in [`ios/GlanceWidgets/`](ios/GlanceWidgets)
 next to this file — one Swift file per template, plus the shared models, the
 widget-family helpers and the interactive-action plumbing they read.
 

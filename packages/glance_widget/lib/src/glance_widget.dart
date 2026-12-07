@@ -84,7 +84,7 @@ class GlanceWidget {
   /// ```dart
   /// @pragma('vm:entry-point')
   /// Future<void> onWidgetAction(GlanceWidgetAction action) async {
-  ///   if (action.type == GlanceActionType.button) {
+  ///   if (action.actionId == 'increment') { // the pressed GlanceButton's id
   ///     await GlanceWidget.simple(id: action.widgetId, title: 'Count', value: '1');
   ///   }
   /// }

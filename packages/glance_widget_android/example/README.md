@@ -12,24 +12,24 @@ which exercises all seven templates against this implementation on a device.
 // Nothing here mentions this package. That is the point of endorsement.
 import 'package:glance_widget/glance_widget.dart';
 
-await GlanceWidget.updateSimpleWidget(
-  const SimpleWidgetData(
-    widgetId: 'crypto_btc',
-    title: 'Bitcoin',
-    value: r'$67,432',
-    subtitle: '+2.4%',
-  ),
+await GlanceWidget.simple(
+  id: 'crypto_btc',
+  title: 'Bitcoin',
+  value: r'$67,432',
+  subtitle: '+2.4%',
 );
 ```
 
 ## What is worth looking at here instead
 
-The part of this package a developer actually has to touch is the Android
-manifest, not Dart. Each template needs its receiver declared with
-`android:exported="true"` — a receiver registered with `false` installs
-without complaint and then never appears in the widget picker, which is the
-single most common way to get this wrong.
+Nothing has to be added to an app's manifest any more: this package declares
+the seven widget receivers itself, with `android:exported="true"`, their widget
+info and their picker previews, and the manifest merger puts them in the app.
+The example app's
+[manifest](https://github.com/abdullahtas0/glance_widget/blob/master/packages/glance_widget/example/android/app/src/main/AndroidManifest.xml)
+has no widget entries for that reason.
 
-`dart run glance_widget:doctor` reads the manifest and names what is missing,
-and the manifest it checks against is
-[the example app's](https://github.com/abdullahtas0/glance_widget/blob/master/packages/glance_widget/example/android/app/src/main/AndroidManifest.xml).
+What an app can still change is which templates appear in the picker, by
+overriding a flag such as `<bool name="glance_enable_gauge">false</bool>` in its
+own `res/values`. `dart run glance_widget:doctor` reports receivers an app
+still declares from an older version as `info`.

@@ -1,3 +1,86 @@
+## 2.1.0
+
+**Changed:** tapping a widget on Android now opens the app, as it always did
+on iOS, and still sends the `tap` action. A `deepLinkUri` is resolved inside
+your own package only, and falls back to opening the app when nothing in it
+answers the link.
+
+**Changed:** on Android an update for an id no placed widget carries now
+succeeds and stores the data, instead of failing with `NO_WIDGET_INSTANCE`. A
+widget placed later shows it at once, and `getWidgetData` answers for it, as
+on iOS. A single placed widget no longer switches between ids when several are
+updated.
+
+**Changed:** Android needs no manifest entries. The plugin declares the seven
+widget receivers, their widget info, previews and picker descriptions itself.
+Receivers an app still declares from 2.0 keep working and can be deleted; the
+doctor lists them as `info`. Hide a template with
+`<bool name="glance_enable_gauge">false</bool>`.
+
+**Added:** `dart run glance_widget:setup` creates the iOS widget extension:
+the Xcode target, the templates, the App Group entitlements and `Info.plist`
+keys, and the iOS 17 deployment target. Running it again changes nothing, and
+an edited template is never overwritten.
+
+**Added:** buttons that work with the app closed. `actions:` on Simple and
+Progress widgets takes up to three `GlanceButton`s, and
+`GlanceWidget.registerInteractivityCallback` names a top-level Dart function
+that handles a press. On Android it runs at once in a background isolate; on
+iOS 17 the press runs an App Intent and the callback runs when the app next
+starts.
+
+**Added:** Live Activity push updates and options. `startLiveActivity(pushUpdates:
+true)` requests an ActivityKit push token, delivered with push-to-start tokens
+(iOS 17.2+) and state changes on `GlanceWidget.liveActivityEvents`.
+`LiveActivityOptions` sets a stale date, a relevance score and an alert.
+`endAllLiveActivities` ends every running activity. The push path needs a real
+device and APNs.
+
+**Added:** `requestPinWidget` asks an Android launcher to place a widget,
+`getInstalledWidgets` lists the placed ones, and `initialLaunchAction` answers
+which widget interaction launched the app.
+
+**Added:** Android widgets can be reconfigured. A `configure` action carries
+the system's `appWidgetId`, and `completeWidgetConfiguration(widgetId,
+appWidgetId:)` binds that widget to an id.
+
+**Added:** generated widget picker previews on Android 15+ for the Simple,
+Progress and List templates.
+
+**Added:** background updates for List widgets. Updates for templates that
+cannot be filled from a JSON path now throw `ArgumentError` at configuration
+instead of failing later in the background.
+
+**Fixed:** on Android, detaching a second Flutter engine (a background
+isolate, an add-to-app screen) no longer stops the main engine's action stream,
+theme and refreshes.
+
+**Fixed:** on iOS, widget taps reach Dart in apps that use the UIScene
+lifecycle, and ids such as `"42"`, `"a&b"` and `"x y"` arrive unchanged.
+
+**Fixed:** calls a platform does not implement throw a typed
+`GlanceWidgetException(code: 'unsupported')`, or answer `null`/`false` for
+queries, instead of leaking `MissingPluginException`.
+
+**Fixed:** on iOS 26 the widget push handler is registered, so
+`getWidgetPushToken` can return a token.
+
+**Fixed:** background fetches whose response can never be parsed are no longer
+retried forever.
+
+**Fixed:** `DebouncedWidgetController` can be created without a Flutter
+binding, and the Dart platform classes are registered through
+`dartPluginClass`.
+
+**Deprecated:** the `PlatformGuard` export, an internal helper. It keeps
+working and leaves the public API in 3.0.0; branch on
+`GlanceWidget.isSupported` instead.
+
+**Docs:** the README is a short start with an honest comparison; the details
+moved to `doc/`, including a guide for migrating from `home_widget`. The iOS
+`glancewidget` URL scheme step is gone: a widget's tap URL always opens the
+app that contains it.
+
 ## 2.0.0
 
 **Added:** `getWidgetData(widgetId)` reads back what a widget is currently
