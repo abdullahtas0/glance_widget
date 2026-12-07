@@ -17,9 +17,10 @@ import 'package:logging/logging.dart';
 ///
 /// Every operation either completes or throws [GlanceWidgetException]. There is
 /// no success flag to inspect: the native plugins answer with an error whenever
-/// a widget could not be updated -- no widget instance on the home screen,
-/// unreachable App Group storage, a failed write -- and those arrive here as
-/// exceptions. Data that could not render at all is rejected before the call is
+/// a widget could not be updated -- unreachable App Group storage, an image
+/// that could not be stored, a failed write -- and those arrive here as
+/// exceptions. An update for a widget that is not placed yet is not one of
+/// them: it is kept and shown once the widget is added. Data that could not render at all is rejected before the call is
 /// made, with a [GlanceWidgetValidationException] naming the offending field.
 class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   /// Logger for this class.

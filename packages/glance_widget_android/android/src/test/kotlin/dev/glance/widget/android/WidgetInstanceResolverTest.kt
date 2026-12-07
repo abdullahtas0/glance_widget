@@ -156,4 +156,46 @@ class WidgetInstanceResolverTest {
         assertEquals(listOf("host-1"), targetsOf(resolution))
         assertTrue(targets(resolution).adopted)
     }
+
+    // One widget placed, two ids in use.
+
+    @Test
+    fun `a lone widget showing an id the app still uses is not re-keyed`() {
+        // The app updates both btc and eth, but only one Simple widget is on
+        // the home screen, showing btc. Re-keying it on every eth update made
+        // it flip between the two.
+        val placed = listOf(Instance("host-1", "btc"))
+
+        val resolution = WidgetInstanceResolver.resolve(placed, "eth", liveIds = setOf("btc", "eth"))
+
+        refusal(resolution)
+    }
+
+    @Test
+    fun `a lone widget showing an id the app no longer uses is re-keyed`() {
+        // The app renamed its id and forgot the old one.
+        val placed = listOf(Instance("host-1", "bitcoin"))
+
+        val resolution = WidgetInstanceResolver.resolve(placed, "btc", liveIds = setOf("btc"))
+
+        assertEquals(listOf("host-1"), targetsOf(resolution))
+        assertTrue(targets(resolution).adopted)
+    }
+
+    // Filling a widget placed after its data was sent.
+
+    @Test
+    fun `a blank instance gets the newest record nothing shows yet`() {
+        val placed = listOf(Instance("host-1", "btc"), Instance("host-2", null))
+        val records = mapOf("btc" to 300L, "eth" to 100L, "sol" to 200L)
+
+        assertEquals("sol", WidgetInstanceResolver.pendingIdFor(placed, records))
+    }
+
+    @Test
+    fun `nothing is pending when every record is already shown`() {
+        val placed = listOf(Instance("host-1", "btc"), Instance("host-2", null))
+
+        assertEquals(null, WidgetInstanceResolver.pendingIdFor(placed, mapOf("btc" to 1L)))
+    }
 }

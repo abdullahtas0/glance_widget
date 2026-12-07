@@ -13,7 +13,6 @@ import androidx.glance.*
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.*
@@ -26,6 +25,7 @@ import androidx.glance.unit.ColorProvider
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dev.glance.widget.android.CornerRadius
+import dev.glance.widget.android.GlanceTemplateReceiver
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
 import dev.glance.widget.android.widgetColors
@@ -411,6 +411,6 @@ private fun decodeGaugeBitmap(base64String: String): android.graphics.Bitmap? {
 /**
  * Receiver for Gauge Widget.
  */
-class GaugeWidgetReceiver : GlanceAppWidgetReceiver() {
+class GaugeWidgetReceiver : GlanceTemplateReceiver() {
     override val glanceAppWidget: GlanceAppWidget = GaugeGlanceWidget()
 }

@@ -12,7 +12,6 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CheckBox
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
@@ -26,6 +25,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.glance.widget.android.CornerRadius
+import dev.glance.widget.android.GlanceTemplateReceiver
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
 import dev.glance.widget.android.widgetColors
@@ -267,6 +267,6 @@ private fun ListItemRow(
 /**
  * Receiver for List Widget.
  */
-class ListWidgetReceiver : GlanceAppWidgetReceiver() {
+class ListWidgetReceiver : GlanceTemplateReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ListGlanceWidget()
 }

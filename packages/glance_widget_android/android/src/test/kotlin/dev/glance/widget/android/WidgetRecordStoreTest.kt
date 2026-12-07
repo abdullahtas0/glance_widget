@@ -146,24 +146,6 @@ class WidgetRecordStoreTest {
     }
 
     @Test
-    fun `an update that reaches no widget records nothing`() {
-        // Android differs from iOS here, and the difference is worth pinning
-        // rather than discovering. An update stops at the instance lookup when
-        // no widget carrying the id is on the home screen, so there is nothing
-        // showing and nothing to read back. iOS writes to the App Group whether
-        // or not a widget was ever placed, because WidgetKit gives an extension
-        // no way to ask.
-        val outcome = runBlocking {
-            GlanceWidgetManager.updateSimpleWidgetWithResult(
-                context, "never-placed", mapOf("title" to "T", "value" to "V"), null
-            )
-        }
-
-        assertTrue(outcome.isError)
-        assertNull(WidgetRecordStore.read(context, "never-placed"))
-    }
-
-    @Test
     fun `forgetting a widget drops its record`() {
         // The record and the tracked id have to die together: the removal path
         // from #13 goes through forgetWidget, and a record that outlived it
@@ -173,5 +155,47 @@ class WidgetRecordStoreTest {
         GlanceWidgetManager.forgetWidget(context, "btc")
 
         assertNull(WidgetRecordStore.read(context, "btc"))
+    }
+
+    // Updates for a widget that is not placed yet.
+
+    // Android used to stop at the instance lookup and answer
+    // NO_WIDGET_INSTANCE, so an app that sent data before the user placed the
+    // widget got an error and a blank widget. It now keeps the data, as iOS
+    // always has -- WidgetKit gives an extension no way to ask what is placed.
+    @Test
+    fun `an update with no widget placed succeeds and is kept for later`() = runBlocking {
+        WidgetRecordStore.delete(context, "later")
+
+        val result = GlanceWidgetManager.updateSimpleWidgetWithResult(
+            context, "later", mapOf("title" to "Later", "value" to "1"), null
+        )
+
+        assertEquals(UpdateResult.Success, result)
+        val record = WidgetRecordStore.read(context, "later")
+        assertTrue("the data was not kept", record != null)
+        assertEquals("Later", (parse(record!!)["data"] as Map<*, *>)["title"])
+    }
+
+    @Test
+    fun `ids are listed per template`() {
+        WidgetRecordStore.save(context, "a", "simple", simpleData, null, 10L)
+        WidgetRecordStore.save(context, "b", "gauge", simpleData, null, 20L)
+
+        val simple = WidgetRecordStore.idsFor(context, "simple")
+
+        assertEquals(10L, simple["a"])
+        assertTrue("b" !in simple)
+    }
+
+    @Test
+    fun `a record gives back its data and theme`() {
+        val theme = mapOf<String, Any?>("isDark" to true)
+        val (data, back) = WidgetRecordStore.payload(
+            WidgetRecordStore.encode("btc", "simple", simpleData, theme, 1L)
+        )!!
+
+        assertEquals("Bitcoin", data["title"])
+        assertEquals(true, back?.get("isDark"))
     }
 }

@@ -105,33 +105,7 @@ class GlanceWidgetPlugin :
      * plugin should still get its other nineteen widgets updated.
      */
     private suspend fun applyBatchEntry(entry: BatchEntry): UpdateResult =
-        when (entry.template) {
-            "simple" -> GlanceWidgetManager.updateSimpleWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "progress" -> GlanceWidgetManager.updateProgressWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "list" -> GlanceWidgetManager.updateListWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "image" -> GlanceWidgetManager.updateImageWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "chart" -> GlanceWidgetManager.updateChartWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "calendar" -> GlanceWidgetManager.updateCalendarWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "gauge" -> GlanceWidgetManager.updateGaugeWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            else -> UpdateResult.Error(
-                "UNKNOWN_TEMPLATE",
-                "This version of glance_widget_android does not know the template '${entry.template}'"
-            )
-        }
+        GlanceWidgetManager.applyUpdate(context, entry.template, entry.widgetId, entry.data, entry.theme)
 
     /**
      * Applies every entry and answers with the ones that failed.

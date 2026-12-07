@@ -11,7 +11,6 @@ import androidx.glance.*
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.itemsIndexed
@@ -26,6 +25,7 @@ import androidx.glance.unit.ColorProvider
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dev.glance.widget.android.CornerRadius
+import dev.glance.widget.android.GlanceTemplateReceiver
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
 import dev.glance.widget.android.widgetColors
@@ -355,6 +355,6 @@ private fun parseEvents(eventsJson: String): List<CalendarEvent> {
 /**
  * Receiver for Calendar Widget.
  */
-class CalendarWidgetReceiver : GlanceAppWidgetReceiver() {
+class CalendarWidgetReceiver : GlanceTemplateReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CalendarGlanceWidget()
 }

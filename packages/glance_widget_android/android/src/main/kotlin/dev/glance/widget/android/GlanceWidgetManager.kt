@@ -309,14 +309,85 @@ object GlanceWidgetManager {
     private suspend fun resolveTargets(
         context: Context,
         widgetClass: Class<out GlanceAppWidget>,
+        template: String,
         widgetId: String
     ): WidgetInstanceResolver.Resolution<GlanceId> {
-        val instances = GlanceAppWidgetManager(context).getGlanceIds(widgetClass).map { glanceId ->
+        val instances = placedInstances(context, widgetClass)
+        val liveIds = WidgetRecordStore.idsFor(context, template).keys
+        return WidgetInstanceResolver.resolve(instances, widgetId, liveIds)
+    }
+
+    private suspend fun placedInstances(
+        context: Context,
+        widgetClass: Class<out GlanceAppWidget>
+    ): List<WidgetInstanceResolver.Instance<GlanceId>> =
+        GlanceAppWidgetManager(context).getGlanceIds(widgetClass).map { glanceId ->
             val stored =
                 getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[widgetIdKey]
             WidgetInstanceResolver.Instance(glanceId, stored)
         }
-        return WidgetInstanceResolver.resolve(instances, widgetId)
+
+    /** The template name Dart uses for [widgetClass]. */
+    internal fun templateOf(widgetClass: Class<out GlanceAppWidget>): String? = when (widgetClass) {
+        SimpleGlanceWidget::class.java -> "simple"
+        ProgressGlanceWidget::class.java -> "progress"
+        ListGlanceWidget::class.java -> "list"
+        CalendarGlanceWidget::class.java -> "calendar"
+        ImageGlanceWidget::class.java -> "image"
+        ChartGlanceWidget::class.java -> "chart"
+        GaugeGlanceWidget::class.java -> "gauge"
+        else -> null
+    }
+
+    /** Applies one update by template name, as a batch entry is applied. */
+    suspend fun applyUpdate(
+        context: Context,
+        template: String,
+        widgetId: String,
+        data: Map<String, Any?>,
+        theme: Map<String, Any?>?
+    ): UpdateResult = when (template) {
+        "simple" -> updateSimpleWidgetWithResult(context, widgetId, data, theme)
+        "progress" -> updateProgressWidgetWithResult(context, widgetId, data, theme)
+        "list" -> updateListWidgetWithResult(context, widgetId, data, theme)
+        "image" -> updateImageWidgetWithResult(context, widgetId, data, theme)
+        "chart" -> updateChartWidgetWithResult(context, widgetId, data, theme)
+        "calendar" -> updateCalendarWidgetWithResult(context, widgetId, data, theme)
+        "gauge" -> updateGaugeWidgetWithResult(context, widgetId, data, theme)
+        else -> UpdateResult.Error(
+            "UNKNOWN_TEMPLATE",
+            "This version of glance_widget_android does not know the template '$template'"
+        )
+    }
+
+    /**
+     * Fills widgets the user has just placed with data the app already sent.
+     *
+     * An update for a widget that is not on the home screen yet is kept rather
+     * than refused. When one is then placed, its receiver calls this, and the
+     * blank instance claims the newest record nothing else is showing -- so
+     * the widget appears with content instead of a placeholder until the app
+     * next runs.
+     */
+    fun fillNewlyPlaced(context: Context, widgetClass: Class<out GlanceAppWidget>) {
+        val template = templateOf(widgetClass) ?: return
+        scope.launch {
+            try {
+                val instances = placedInstances(context, widgetClass)
+                if (instances.none { it.widgetId.isNullOrBlank() }) return@launch
+                val pending = WidgetInstanceResolver.pendingIdFor(
+                    instances,
+                    WidgetRecordStore.idsFor(context, template)
+                ) ?: return@launch
+                val (data, theme) = WidgetRecordStore.read(context, pending)
+                    ?.let { WidgetRecordStore.payload(it) } ?: return@launch
+                applyUpdate(context, template, pending, data, theme)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not fill a newly placed $template widget", e)
+            }
+        }
     }
 
     /**
@@ -333,13 +404,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating simple widget: $widgetId")
             val widget = SimpleGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, SimpleGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, SimpleGlanceWidget::class.java, "simple", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "SimpleGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "SimpleGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "SimpleGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "simple", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -409,13 +481,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating progress widget: $widgetId")
             val widget = ProgressGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ProgressGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ProgressGlanceWidget::class.java, "progress", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ProgressGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ProgressGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ProgressGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "progress", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -486,13 +559,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating list widget: $widgetId")
             val widget = ListGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ListGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ListGlanceWidget::class.java, "list", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ListGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ListGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ListGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "list", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -562,13 +636,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating calendar widget: $widgetId")
             val widget = CalendarGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, CalendarGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, CalendarGlanceWidget::class.java, "calendar", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "CalendarGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "CalendarGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "CalendarGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "calendar", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -653,13 +728,14 @@ object GlanceWidgetManager {
 
             val widget = ImageGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ImageGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ImageGlanceWidget::class.java, "image", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ImageGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ImageGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ImageGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "image", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -734,13 +810,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating chart widget: $widgetId")
             val widget = ChartGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ChartGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ChartGlanceWidget::class.java, "chart", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ChartGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ChartGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ChartGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "chart", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -825,13 +902,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating gauge widget: $widgetId")
             val widget = GaugeGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, GaugeGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, GaugeGlanceWidget::class.java, "gauge", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "GaugeGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "GaugeGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "GaugeGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "gauge", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
