@@ -618,6 +618,7 @@ struct GaugeWidget: Widget {
         .configurationDisplayName("Gauge Widget")
         .description("Display metrics as radial gauges or a dashboard grid. Perfect for system stats, health metrics, or KPIs.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

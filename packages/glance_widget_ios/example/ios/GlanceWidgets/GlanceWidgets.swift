@@ -55,6 +55,11 @@ struct GlanceWidgetsBundle: WidgetBundle {
 ///
 /// ## Server-side Implementation
 ///
+/// Guarded by `compiler(>=6.2)` -- the Xcode 26 toolchain that ships the
+/// iOS 26 SDK -- rather than `swift(>=…)`, which tests the *language mode*.
+/// Flutter projects build in Swift 5 mode, so the old `swift(>=6.0)` guard
+/// compiled this handler out of every app that used it.
+///
 /// Send an APNs request with:
 /// ```http
 /// POST https://api.push.apple.com/3/device/{widget_push_token}
@@ -64,35 +69,58 @@ struct GlanceWidgetsBundle: WidgetBundle {
 /// Body:
 ///   {"aps": {"content-changed": true}}
 /// ```
-#if swift(>=6.0)
+#if compiler(>=6.2)
 @available(iOS 26.0, *)
 struct GlanceWidgetPushHandler: WidgetPushHandler {
-    func pushTokenDidChange(_ pushToken: Data?) {
-        guard let token = pushToken else {
-            // Token was invalidated
-            clearPushToken()
-            return
-        }
-
-        // Convert token to hex string
-        let tokenString = token.map { String(format: "%02.2hhx", $0) }.joined()
-
-        // Save to App Group for Flutter to read
-        savePushToken(tokenString)
-
-        print("GlanceWidget: Push token updated: \(tokenString.prefix(16))...")
-    }
-
-    private func savePushToken(_ token: String) {
-        let defaults = UserDefaults(suiteName: AppConfig.appGroupId)
-        defaults?.set(token, forKey: "widgetPushToken")
-        defaults?.synchronize()
-    }
-
-    private func clearPushToken() {
-        let defaults = UserDefaults(suiteName: AppConfig.appGroupId)
-        defaults?.removeObject(forKey: "widgetPushToken")
-        defaults?.synchronize()
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
+        GlanceWidgetPushToken.store(pushInfo.token)
     }
 }
 #endif
+
+/// Where the widget push token is kept for the app to read.
+///
+/// Separate from the handler so the format can be tested: `WidgetPushInfo`
+/// has no public initializer. The key and the App Group are the ones the
+/// plugin's `getWidgetPushToken()` reads.
+enum GlanceWidgetPushToken {
+    static let storageKey = "widgetPushToken"
+
+    /// Stores [token] as lowercase hex, or clears it when nil.
+    static func store(_ token: Data?) {
+        let defaults = UserDefaults(suiteName: AppConfig.appGroupId)
+        if let token {
+            defaults?.set(hex(token), forKey: storageKey)
+        } else {
+            defaults?.removeObject(forKey: storageKey)
+        }
+    }
+
+    /// The token as APNs expects it in the request path.
+    static func hex(_ token: Data) -> String {
+        token.map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+extension WidgetConfiguration {
+    /// Registers [GlanceWidgetPushHandler] on iOS 26 and later.
+    ///
+    /// Every template's configuration ends with this. Without a
+    /// `.pushHandler`, WidgetKit never asks for a push token, so the handler
+    /// above was never called and `getWidgetPushToken()` always answered nil.
+    ///
+    /// The two branches return different types, which an opaque result allows
+    /// only behind `if #available` (SE-0360) -- hence a function rather than a
+    /// modifier applied inline in each `body`.
+    func glancePushUpdates() -> some WidgetConfiguration {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            return pushHandler(GlanceWidgetPushHandler.self)
+        } else {
+            return self
+        }
+#else
+        return self
+#endif
+    }
+}

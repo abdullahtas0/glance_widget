@@ -500,6 +500,7 @@ struct ChartWidget: Widget {
         .configurationDisplayName("Chart Widget")
         .description("Display data as line, bar, or sparkline charts. Perfect for trends, analytics, and metrics visualization.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

@@ -371,6 +371,7 @@ struct ProgressWidget: Widget {
         .configurationDisplayName("Progress Widget")
         .description("Display progress with circular or linear indicator. Great for goals, downloads, or completion status.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

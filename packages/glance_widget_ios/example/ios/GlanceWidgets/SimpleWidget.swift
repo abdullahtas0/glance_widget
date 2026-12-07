@@ -282,6 +282,7 @@ struct SimpleWidget: Widget {
         .configurationDisplayName("Simple Widget")
         .description("Display a value with title and optional subtitle. Perfect for prices, stats, or metrics.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

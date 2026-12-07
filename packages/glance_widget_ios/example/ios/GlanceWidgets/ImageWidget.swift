@@ -299,6 +299,7 @@ struct ImageWidget: Widget {
         .configurationDisplayName("Image Widget")
         .description("Display an image with title and subtitle. Supports base64-encoded images for reliable offline display.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .glancePushUpdates()
     }
 }
 

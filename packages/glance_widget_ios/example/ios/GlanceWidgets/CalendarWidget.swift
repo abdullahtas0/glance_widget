@@ -493,6 +493,7 @@ struct CalendarWidget: Widget {
         .configurationDisplayName("Calendar Widget")
         .description("Display upcoming events with date header and colored indicators. Perfect for schedules and agendas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

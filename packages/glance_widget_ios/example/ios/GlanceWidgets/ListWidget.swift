@@ -463,6 +463,7 @@ struct ListWidget: Widget {
         .configurationDisplayName("List Widget")
         .description("Display a list of items with optional checkboxes. Perfect for todos, shopping lists, or quick notes.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 
