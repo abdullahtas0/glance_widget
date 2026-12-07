@@ -89,6 +89,10 @@ class GlanceWidgetAction {
   /// interaction.
   final String? actionId;
 
+  /// The Android `appWidgetId` of the placed widget a `configure` action is
+  /// about; pass it to `completeWidgetConfiguration`. `null` otherwise.
+  int? get appWidgetId => payload?['appWidgetId'] as int?;
+
   /// Parses the itemIndex from either the top-level map or the payload.
   static int? _parseItemIndex(
     Map<String, dynamic> map,

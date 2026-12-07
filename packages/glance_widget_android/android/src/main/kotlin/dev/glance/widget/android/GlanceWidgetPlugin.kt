@@ -398,12 +398,18 @@ class GlanceWidgetPlugin :
 
             "completeWidgetConfiguration" -> {
                 val widgetId = call.argument<String>("widgetId")
-                if (widgetId != null) {
-                    val prefs = context.getSharedPreferences("glance_widget_config", Context.MODE_PRIVATE)
-                    prefs.edit().putBoolean("configured_$widgetId", true).apply()
-                    result.success(true)
-                } else {
-                    result.error("INVALID_ARGS", "Missing widgetId", null)
+                val appWidgetId = call.argument<Int>("appWidgetId")
+                when {
+                    widgetId == null -> result.error("INVALID_ARGS", "Missing widgetId", null)
+                    appWidgetId == null -> {
+                        // 2.0 behaviour: nothing to bind, only remembered.
+                        val prefs = context.getSharedPreferences("glance_widget_config", Context.MODE_PRIVATE)
+                        prefs.edit().putBoolean("configured_$widgetId", true).apply()
+                        result.success(true)
+                    }
+                    else -> replyWith(result) {
+                        GlanceWidgetManager.completeConfiguration(context, appWidgetId, widgetId)
+                    }
                 }
             }
 

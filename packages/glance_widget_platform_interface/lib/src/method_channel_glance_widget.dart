@@ -608,10 +608,16 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   );
 
   @override
-  Future<void> completeWidgetConfiguration(String widgetId) => _mutate(
+  Future<void> completeWidgetConfiguration(
+    String widgetId, {
+    int? appWidgetId,
+  }) => _mutate(
     'completeWidgetConfiguration',
     'Failed to complete widget configuration',
-    <String, Object?>{'widgetId': widgetId},
+    <String, Object?>{
+      'widgetId': widgetId,
+      'appWidgetId': ?appWidgetId,
+    },
   );
 
   @override

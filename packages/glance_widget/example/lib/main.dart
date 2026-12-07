@@ -189,28 +189,36 @@ class _HomePageState extends State<HomePage>
 
       // Handle widget configuration requests
       if (action.type == GlanceActionType.configure) {
-        _showConfigDialog(action.widgetId);
+        _showConfigDialog(action);
       }
     });
   }
 
-  void _showConfigDialog(String widgetId) {
+  /// Lets the user pick which of the demo's widgets a placed widget shows.
+  void _showConfigDialog(GlanceWidgetAction action) {
+    const choices = {
+      'crypto_btc': 'Bitcoin price',
+      'download_demo': 'Download progress',
+      'todo_demo': 'Todo list',
+      counterWidgetId: 'Interactive counter',
+    };
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => SimpleDialog(
         backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Configure Widget'),
-        content: Text(
-          'Widget "$widgetId" needs configuration.\nSelect what data to display.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              GlanceWidget.completeWidgetConfiguration(widgetId);
-            },
-            child: const Text('Done'),
-          ),
+        title: const Text('What should this widget show?'),
+        children: [
+          for (final entry in choices.entries)
+            SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                GlanceWidget.completeWidgetConfiguration(
+                  entry.key,
+                  appWidgetId: action.appWidgetId,
+                );
+              },
+              child: Text(entry.value),
+            ),
         ],
       ),
     );

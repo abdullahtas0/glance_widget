@@ -757,27 +757,38 @@ class GlanceWidget {
     );
   }
 
-  /// Marks widget configuration as complete.
+  /// Binds a placed widget to [widgetId] after the user configured it.
   ///
-  /// Call this after the user has finished configuring a newly added widget.
-  /// The `onAction` stream will emit a `configure` action when a widget
-  /// needs configuration. After presenting a configuration UI to the user,
-  /// call this method to finalize the widget placement.
+  /// On Android, placing a widget (Android 11 and below, when the app sets
+  /// `glance_configure_on_place`) or choosing "reconfigure" on it (Android
+  /// 12+) opens the app with a [GlanceActionType.configure] action carrying
+  /// the placed widget's [GlanceWidgetAction.appWidgetId]. Show your own
+  /// screen, then call this with the `widgetId` the user chose: that widget
+  /// then shows [widgetId]'s latest data. Configuration is optional -- the
+  /// widget stays placed if the user backs out.
   ///
-  /// Example:
   /// ```dart
-  /// GlanceWidget.onAction.listen((action) {
+  /// GlanceWidget.onAction.listen((action) async {
   ///   if (action.type == GlanceActionType.configure) {
-  ///     // Show configuration UI
-  ///     showWidgetConfig(action.widgetId).then((_) {
-  ///       GlanceWidget.completeWidgetConfiguration(action.widgetId);
-  ///     });
+  ///     final chosen = await pickWidgetData(context);
+  ///     await GlanceWidget.completeWidgetConfiguration(
+  ///       chosen,
+  ///       appWidgetId: action.appWidgetId,
+  ///     );
   ///   }
   /// });
   /// ```
-  static Future<void> completeWidgetConfiguration(String widgetId) {
+  ///
+  /// On iOS configuration is the system's edit sheet; this is a no-op.
+  static Future<void> completeWidgetConfiguration(
+    String widgetId, {
+    int? appWidgetId,
+  }) {
     return GlancePlatformGuard.guardVoid(
-      () => _platform.completeWidgetConfiguration(widgetId),
+      () => _platform.completeWidgetConfiguration(
+        widgetId,
+        appWidgetId: appWidgetId,
+      ),
     );
   }
 }

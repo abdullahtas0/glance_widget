@@ -370,6 +370,87 @@ object GlanceWidgetManager {
     }
 
     /**
+     * The template of the placed widget [appWidgetId], from its provider.
+     */
+    internal fun templateForProvider(className: String?): String? = when (className?.substringAfterLast('.')) {
+        "SimpleWidgetReceiver" -> "simple"
+        "ProgressWidgetReceiver" -> "progress"
+        "ListWidgetReceiver" -> "list"
+        "CalendarWidgetReceiver" -> "calendar"
+        "ImageWidgetReceiver" -> "image"
+        "ChartWidgetReceiver" -> "chart"
+        "GaugeWidgetReceiver" -> "gauge"
+        else -> null
+    }
+
+    private fun widgetClassFor(template: String): Class<out GlanceAppWidget>? =
+        allTemplates().map { it.first }.firstOrNull { templateOf(it) == template }
+
+    /** The `widgetId` the placed widget [appWidgetId] shows, or null. */
+    fun widgetIdFor(context: Context, appWidgetId: Int): String? = runBlocking {
+        withTimeoutOrNull(500) {
+            runCatching {
+                val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+                getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[widgetIdKey]
+            }.getOrNull()
+        }
+    }
+
+    /**
+     * Binds the placed widget [appWidgetId] to [widgetId] and shows that
+     * widget's latest data on it.
+     *
+     * What `completeWidgetConfiguration` does. Fails with
+     * `NO_WIDGET_INSTANCE` when [appWidgetId] is not one of this app's placed
+     * widgets, and with `TEMPLATE_MISMATCH` when [widgetId]'s data was written
+     * for another template: a list cannot draw a price.
+     */
+    suspend fun completeConfiguration(context: Context, appWidgetId: Int, widgetId: String): UpdateResult {
+        val info = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)
+        val template = templateForProvider(info?.provider?.className)
+        val widgetClass = template?.let { widgetClassFor(it) }
+        val glanceId = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull()
+        if (template == null || widgetClass == null || glanceId == null) {
+            return UpdateResult.Error(
+                UpdateResult.ERROR_NO_WIDGET_INSTANCE,
+                "No placed glance widget has appWidgetId $appWidgetId"
+            )
+        }
+        val record = WidgetRecordStore.read(context, widgetId)
+        val recordTemplate = record?.let { WidgetRecordStore.summary(it)?.template }
+        if (recordTemplate != null && recordTemplate != template) {
+            return UpdateResult.Error(
+                "TEMPLATE_MISMATCH",
+                "\"$widgetId\" is a $recordTemplate widget; appWidgetId $appWidgetId is a $template widget"
+            )
+        }
+
+        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            prefs.toMutablePreferences().apply { this[widgetIdKey] = widgetId }
+        }
+        trackWidgetId(context, widgetId)
+        context.getSharedPreferences("glance_widget_config", Context.MODE_PRIVATE)
+            .edit().putBoolean("configured_$widgetId", true).apply()
+
+        val payload = record?.let { WidgetRecordStore.payload(it) }
+        return if (payload != null) {
+            applyUpdate(context, template, widgetId, payload.first, payload.second)
+        } else {
+            // Nothing recorded yet: redraw so the placeholder at least picks
+            // up the id. The bind above is what matters; a redraw that fails
+            // here is repeated by the app's first update.
+            try {
+                allTemplates().firstOrNull { it.first == widgetClass }?.second?.update(context, glanceId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not redraw configured widget $appWidgetId", e)
+            }
+            UpdateResult.Success
+        }
+    }
+
+    /**
      * Fills widgets the user has just placed with data the app already sent.
      *
      * An update for a widget that is not on the home screen yet is kept rather

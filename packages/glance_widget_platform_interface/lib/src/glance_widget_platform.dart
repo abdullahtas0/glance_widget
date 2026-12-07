@@ -445,12 +445,15 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// Marks widget configuration as complete.
   ///
   /// Call this after the user has finished configuring a widget
-  /// (e.g., selected which data to display). This tells the platform
-  /// to finalize the widget placement.
+  /// (e.g., selected which data to display).
   ///
-  /// On Android, this completes the configuration activity result.
-  /// On iOS, this is a no-op as configuration is handled by the system.
-  Future<void> completeWidgetConfiguration(String widgetId) {
+  /// On Android, pass the [appWidgetId] from the `configure` action: the
+  /// placed widget is bound to [widgetId] and shows its latest data. On iOS,
+  /// where configuration is handled by the system, this is a no-op.
+  Future<void> completeWidgetConfiguration(
+    String widgetId, {
+    int? appWidgetId,
+  }) {
     throw UnimplementedError(
       'completeWidgetConfiguration() has not been implemented.',
     );

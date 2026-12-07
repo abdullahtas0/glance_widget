@@ -25,6 +25,16 @@ object WidgetTapIntent {
     const val EXTRA_ACTION = "glance_action"
     const val EXTRA_INDEX = "glance_index"
     const val EXTRA_INDEX_NAME = "glance_index_name"
+    const val EXTRA_APP_WIDGET_ID = "glance_app_widget_id"
+
+    /**
+     * The launch intent that asks the app to configure the placed widget
+     * [appWidgetId], reported to Dart as a `configure` action carrying it.
+     */
+    fun configureIntent(context: Context, appWidgetId: Int, widgetId: String): Intent? =
+        launchIntent(context, widgetId, "configure")?.apply {
+            putExtra(EXTRA_APP_WIDGET_ID, appWidgetId)
+        }
 
     /**
      * The click action for a tap of [actionType] on [widgetId].
@@ -110,11 +120,14 @@ object WidgetTapIntent {
     fun read(intent: Intent?): Tap? {
         val widgetId = intent?.getStringExtra(EXTRA_WIDGET_ID) ?: return null
         val actionType = intent.getStringExtra(EXTRA_ACTION) ?: return null
-        val payload = if (intent.hasExtra(EXTRA_INDEX)) {
-            mapOf((intent.getStringExtra(EXTRA_INDEX_NAME) ?: "index") to intent.getIntExtra(EXTRA_INDEX, 0))
-        } else {
-            null
-        }
+        val payload = buildMap<String, Any?> {
+            if (intent.hasExtra(EXTRA_INDEX)) {
+                put(intent.getStringExtra(EXTRA_INDEX_NAME) ?: "index", intent.getIntExtra(EXTRA_INDEX, 0))
+            }
+            if (intent.hasExtra(EXTRA_APP_WIDGET_ID)) {
+                put("appWidgetId", intent.getIntExtra(EXTRA_APP_WIDGET_ID, 0))
+            }
+        }.ifEmpty { null }
         return Tap(widgetId, actionType, payload)
     }
 
@@ -132,6 +145,7 @@ object WidgetTapIntent {
             removeExtra(EXTRA_ACTION)
             removeExtra(EXTRA_INDEX)
             removeExtra(EXTRA_INDEX_NAME)
+            removeExtra(EXTRA_APP_WIDGET_ID)
         }
         if (launchedApp) GlanceWidgetManager.recordInitialLaunchAction(tap)
         GlanceWidgetManager.recordActionEvent(context, tap.widgetId, tap.actionType, tap.payload)
