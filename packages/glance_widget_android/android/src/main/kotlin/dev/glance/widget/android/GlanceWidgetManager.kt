@@ -1106,7 +1106,7 @@ object GlanceWidgetManager {
     /**
      * Serializes list items to JSON string.
      */
-    private fun serializeItems(items: List<Map<String, Any?>>): String {
+    internal fun serializeItems(items: List<Map<String, Any?>>): String {
         return try {
             gson.toJson(items)
         } catch (e: CancellationException) {

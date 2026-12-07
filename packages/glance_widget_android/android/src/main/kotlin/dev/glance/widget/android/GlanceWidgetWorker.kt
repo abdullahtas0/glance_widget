@@ -6,8 +6,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -48,25 +46,41 @@ class GlanceWidgetWorker(
             return Result.success()
         }
 
-        return try {
-            // 1. Fetch data from API
-            val response = fetchData(config.apiUrl, config.headers)
-            Log.d(TAG, "API response received for widget: $widgetId")
-
-            // 2. Parse response using JSONPath
-            val data = parseResponse(response, config)
-            Log.d(TAG, "Parsed data for widget $widgetId: $data")
-
-            // 3. Update widget
-            updateWidget(widgetId, config.template, data, config)
-
-            Log.d(TAG, "Background update completed successfully for widget: $widgetId")
-            Result.success()
-        } catch (e: Exception) {
-            Log.e(TAG, "Background update failed for widget: $widgetId", e)
-            // Retry on failure (up to 3 times by default)
-            Result.retry()
+        // A network failure is worth retrying; a response that does not parse,
+        // or a path that matches nothing, will fail the same way every time,
+        // so retrying it only burns battery until the backoff runs out.
+        val response = try {
+            fetchData(config.apiUrl, config.headers)
+        } catch (e: HttpError) {
+            Log.w(TAG, "Background update for $widgetId: HTTP ${e.code}")
+            return if (e.isTransient) Result.retry() else Result.failure()
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "Background update for $widgetId: network error", e)
+            return Result.retry()
         }
+
+        val data = try {
+            BackgroundResponse.parse(response, config)
+        } catch (e: BackgroundResponse.Invalid) {
+            Log.e(TAG, "Background update for $widgetId cannot succeed: ${e.message}")
+            return Result.failure()
+        }
+
+        return when (val result = GlanceWidgetManager.applyUpdate(applicationContext, config.template, widgetId, data, null)) {
+            is UpdateResult.Success -> {
+                Log.d(TAG, "Background update completed for widget: $widgetId")
+                Result.success()
+            }
+            is UpdateResult.Error -> {
+                Log.e(TAG, "Widget update error: ${result.code} - ${result.message}")
+                Result.retry()
+            }
+        }
+    }
+
+    /** A non-200 answer. 5xx and 429 may pass; anything else will not. */
+    class HttpError(val code: Int) : java.io.IOException("HTTP error code: $code") {
+        val isTransient: Boolean get() = code >= 500 || code == 429 || code == 408
     }
 
     /**
@@ -90,183 +104,12 @@ class GlanceWidgetWorker(
 
                 val responseCode = connection.responseCode
                 if (responseCode != HttpURLConnection.HTTP_OK) {
-                    throw Exception("HTTP error code: $responseCode")
+                    throw HttpError(responseCode)
                 }
 
                 connection.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 connection.disconnect()
-            }
-        }
-    }
-
-    /**
-     * Parses the JSON response using simple JSONPath-like expressions.
-     *
-     * Supports paths like:
-     * - "$.data.price" -> json.data.price
-     * - "$.items[0].value" -> json.items[0].value
-     * - "price" -> json.price (simple key)
-     */
-    private fun parseResponse(json: String, config: BackgroundUpdateConfig): Map<String, Any?> {
-        val jsonObject = JSONObject(json)
-
-        val value = extractValue(jsonObject, config.valuePath)
-        val formattedValue = formatValue(value, config.valuePrefix, config.valueSuffix)
-
-        val subtitle = config.subtitlePath?.let { path ->
-            val subtitleValue = extractValue(jsonObject, path)
-            formatSubtitle(subtitleValue)
-        }
-
-        return mapOf(
-            "title" to config.title,
-            "value" to formattedValue,
-            "subtitle" to subtitle
-        )
-    }
-
-    /**
-     * Extracts a value from a JSONObject using a simple path expression.
-     *
-     * @param json The JSON object to extract from
-     * @param path Path expression (e.g., "$.data.price", "data.price", "price")
-     * @return The extracted value as a string, or null if not found
-     */
-    private fun extractValue(json: JSONObject, path: String): Any? {
-        // Remove leading "$." if present
-        val cleanPath = path.removePrefix("$.").removePrefix("$")
-
-        if (cleanPath.isEmpty()) {
-            return json.toString()
-        }
-
-        var current: Any = json
-
-        // Split path by "." and "[" to handle array access
-        val parts = cleanPath.split(".", "[", "]").filter { it.isNotEmpty() }
-
-        for (part in parts) {
-            current = when (current) {
-                is JSONObject -> {
-                    if (current.has(part)) {
-                        current.get(part)
-                    } else {
-                        return null
-                    }
-                }
-                is JSONArray -> {
-                    val index = part.toIntOrNull()
-                    if (index != null && index >= 0 && index < current.length()) {
-                        current.get(index)
-                    } else {
-                        return null
-                    }
-                }
-                else -> return null
-            }
-        }
-
-        return current
-    }
-
-    /**
-     * Formats a value with optional prefix and suffix.
-     */
-    private fun formatValue(value: Any?, prefix: String?, suffix: String?): String {
-        if (value == null) return ""
-
-        val strValue = when (value) {
-            is Double -> {
-                // Format numbers nicely
-                if (value == value.toLong().toDouble()) {
-                    value.toLong().toString()
-                } else {
-                    String.format("%.2f", value)
-                }
-            }
-            is Number -> {
-                val doubleVal = value.toDouble()
-                if (doubleVal == doubleVal.toLong().toDouble()) {
-                    value.toLong().toString()
-                } else {
-                    String.format("%.2f", doubleVal)
-                }
-            }
-            else -> value.toString()
-        }
-
-        val prefixStr = prefix ?: ""
-        val suffixStr = suffix ?: ""
-
-        return "$prefixStr$strValue$suffixStr"
-    }
-
-    /**
-     * Formats subtitle value (handles percentage changes, etc.)
-     */
-    private fun formatSubtitle(value: Any?): String? {
-        if (value == null) return null
-
-        return when (value) {
-            is Number -> {
-                val doubleVal = value.toDouble()
-                val sign = if (doubleVal >= 0) "+" else ""
-                "$sign${String.format("%.2f", doubleVal)}%"
-            }
-            else -> value.toString()
-        }
-    }
-
-    /**
-     * Updates the widget with the parsed data.
-     */
-    private suspend fun updateWidget(
-        widgetId: String,
-        template: String,
-        data: Map<String, Any?>,
-        config: BackgroundUpdateConfig
-    ) {
-        when (template) {
-            "simple" -> {
-                val result = GlanceWidgetManager.updateSimpleWidgetWithResult(
-                    applicationContext,
-                    widgetId,
-                    data,
-                    null // Theme is already set on widget
-                )
-                if (result is UpdateResult.Error) {
-                    Log.e(TAG, "Widget update error: ${result.code} - ${result.message}")
-                }
-            }
-            "progress" -> {
-                // For progress widget, parse progress value if provided
-                val progressData = data.toMutableMap()
-                data["value"]?.toString()?.let { valueStr ->
-                    // Try to extract numeric value for progress
-                    val numericValue = valueStr.replace(Regex("[^0-9.]"), "").toDoubleOrNull()
-                    if (numericValue != null) {
-                        // Assume it's a percentage (0-100) and convert to 0-1
-                        progressData["progress"] = (numericValue / 100.0).coerceIn(0.0, 1.0)
-                    }
-                }
-
-                val result = GlanceWidgetManager.updateProgressWidgetWithResult(
-                    applicationContext,
-                    widgetId,
-                    progressData,
-                    null
-                )
-                if (result is UpdateResult.Error) {
-                    Log.e(TAG, "Widget update error: ${result.code} - ${result.message}")
-                }
-            }
-            "list" -> {
-                // List widget needs special handling for items
-                Log.w(TAG, "List widget background updates not fully supported yet")
-            }
-            else -> {
-                Log.e(TAG, "Unknown template type: $template")
             }
         }
     }

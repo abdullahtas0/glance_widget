@@ -16,9 +16,21 @@ import 'package:glance_widget_platform_interface/glance_widget_platform_interfac
 class GlanceBackground {
   GlanceBackground._();
 
+  /// The templates [configureUpdate] can render from an API response.
+  ///
+  /// [GlanceTemplate.list] reads an array at `valuePath`: each element is a
+  /// string, or an object with `text` (or `title`/`name`), an optional
+  /// `secondaryText` (or `subtitle`) and `checked`.
+  static const List<GlanceTemplate> supportedTemplates = [
+    GlanceTemplate.simple,
+    GlanceTemplate.progress,
+    GlanceTemplate.list,
+  ];
+
   /// Configures periodic background updates (Android: WorkManager).
   ///
-  /// [template] specifies which widget template the native side should render.
+  /// [template] specifies which widget template the native side should render;
+  /// it must be one of [supportedTemplates], or an [ArgumentError] is thrown.
   /// [intervalMinutes] minimum 15 (Android WorkManager constraint).
   /// [valuePath] JSONPath expression — e.g., `$.bitcoin.usd`
   /// [subtitlePath] optional JSONPath — e.g., `$.bitcoin.change_24h`
@@ -38,6 +50,17 @@ class GlanceBackground {
     String? valuePrefix,
     String? valueSuffix,
   }) async {
+    // Checked before the platform guard: asking for a template the worker
+    // cannot render is a mistake in the calling code on every platform, and
+    // the native side used to accept it and then do nothing, every interval.
+    if (!supportedTemplates.contains(template)) {
+      throw ArgumentError.value(
+        template,
+        'template',
+        'cannot be updated in the background; supported templates are '
+            '${supportedTemplates.map((t) => t.name).join(', ')}',
+      );
+    }
     return PlatformGuard.guardVoid(() async {
       JsonPathValidator.validate(valuePath);
       if (subtitlePath != null) JsonPathValidator.validate(subtitlePath);
