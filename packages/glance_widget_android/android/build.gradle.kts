@@ -117,8 +117,11 @@ dependencies {
 
     // JVM unit tests. The routing and formatting logic is kept free of Android
     // types on purpose, so these run without Robolectric or a device.
-    testImplementation("org.junit.jupiter:junit-jupiter:5.14.2")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.2")
+    // One BOM for jupiter, the launcher and vintage: they are released together
+    // and mixing their versions fails at discovery time, not at compile time.
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     // Composes a Glance widget at a chosen slot size and lets the test assert
     // on the resulting tree. The templates' layout decisions cannot be checked
@@ -129,5 +132,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Glance's test harness and Robolectric are JUnit 4; the rest of this
     // module's tests are JUnit 5, so the platform needs both engines.
-    testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.14.2")
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
 }
