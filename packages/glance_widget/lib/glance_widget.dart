@@ -60,8 +60,13 @@ export 'package:glance_widget_platform_interface/glance_widget_platform_interfac
         GlanceWidgetException,
         GlanceWidgetTimeoutException,
         GlanceWidgetValidationException,
+        LiveActivityAlert,
         LiveActivityContent,
-        LiveActivityDismissal;
+        LiveActivityDismissal,
+        LiveActivityEvent,
+        LiveActivityEventType,
+        LiveActivityOptions,
+        LiveActivityState;
 
 export 'src/controllers/calendar_widget_controller.dart';
 export 'src/controllers/chart_widget_controller.dart';

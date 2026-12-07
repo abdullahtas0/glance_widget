@@ -204,3 +204,63 @@ struct GlanceLiveActivityContentTests {
         #expect(codes.allSatisfy { $0.hasPrefix("LIVE_ACTIVITY_") })
     }
 }
+
+/// What Dart sends with a start or update, and what the token channel sends
+/// back. Tokens themselves need a device; the shapes do not.
+struct GlanceLiveActivityOptionsTests {
+
+    @Test("start options: push token, stale date, relevance")
+    func readsOptions() {
+        let options = glance_widget_ios.GlanceLiveActivityOptions.from([
+            "pushUpdates": true,
+            "staleDate": NSNumber(value: 1_765_130_400_000 as Int64),
+            "relevanceScore": NSNumber(value: 50),
+        ])
+
+        #expect(options.pushUpdates)
+        #expect(options.staleDate == Date(timeIntervalSince1970: 1_765_130_400))
+        #expect(options.relevanceScore == 50)
+        #expect(options.alertTitle == nil)
+    }
+
+    @Test("an update's alert")
+    func readsAlert() {
+        let options = glance_widget_ios.GlanceLiveActivityOptions.from([
+            "alert": ["title": "Arriving", "body": "Two minutes"]
+        ])
+
+        #expect(options.alertTitle == "Arriving")
+        #expect(options.alertBody == "Two minutes")
+        #expect(!options.pushUpdates)
+    }
+
+    @Test("no options at all is the 2.0 behaviour")
+    func defaults() {
+        #expect(
+            glance_widget_ios.GlanceLiveActivityOptions.from(["activityId": "a"])
+                == glance_widget_ios.GlanceLiveActivityOptions()
+        )
+    }
+
+    @Test("token events carry lowercase hex and the caller's id")
+    func tokenEvents() {
+        let token = Data([0x00, 0xAB, 0x0F])
+        let event = glance_widget_ios.GlanceLiveActivityEvent.pushToken(activityId: "order-1", token: token)
+
+        #expect(event["type"] as? String == "pushToken")
+        #expect(event["activityId"] as? String == "order-1")
+        #expect(event["token"] as? String == "00ab0f")
+        #expect(glance_widget_ios.GlanceLiveActivityEvent.pushToStartToken(token)["activityId"] == nil)
+    }
+
+    #if canImport(ActivityKit)
+    @Test("state names are the ones Dart's LiveActivityState uses")
+    func stateNames() {
+        guard #available(iOS 16.2, *) else { return }
+        #expect(glance_widget_ios.GlanceLiveActivityObserver.name(of: .active) == "active")
+        #expect(glance_widget_ios.GlanceLiveActivityObserver.name(of: .ended) == "ended")
+        #expect(glance_widget_ios.GlanceLiveActivityObserver.name(of: .dismissed) == "dismissed")
+        #expect(glance_widget_ios.GlanceLiveActivityObserver.name(of: .stale) == "stale")
+    }
+    #endif
+}

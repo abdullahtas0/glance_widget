@@ -33,6 +33,11 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
             binaryMessenger: registrar.messenger()
         )
 
+        FlutterEventChannel(
+            name: "glance_widget/live_activity_tokens",
+            binaryMessenger: registrar.messenger()
+        ).setStreamHandler(GlanceLiveActivityStreamHandler())
+
         let instance = GlanceWidgetIosPlugin()
         registrar.addMethodCallDelegate(instance, channel: methodChannel)
         eventChannel.setStreamHandler(instance)
@@ -132,7 +137,7 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
         case "cancelTimelineRefresh":
             handleCancelTimelineRefresh(call, result: result)
         case "startLiveActivity", "updateLiveActivity", "endLiveActivity",
-             "areLiveActivitiesEnabled", "isLiveActivityRunning":
+             "areLiveActivitiesEnabled", "isLiveActivityRunning", "endAllLiveActivities":
             handleLiveActivity(call, result: result)
         case "configureBackgroundUpdate", "cancelBackgroundUpdate",
              "getBackgroundUpdateStatus", "testBackgroundUpdate":
@@ -173,6 +178,15 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
             return
         }
         let args = call.arguments as? [String: Any]
+        if call.method == "endAllLiveActivities" {
+            let dismissal = args?["dismissal"] as? String ?? "standard"
+            Task {
+                await GlanceLiveActivityManager.endAll(dismissal: dismissal)
+                result(true)
+            }
+            return
+        }
+        let options = GlanceLiveActivityOptions.from(args)
         guard let activityId = args?["activityId"] as? String, !activityId.isEmpty else {
             result(FlutterError(code: "INVALID_ARGS", message: "activityId is required", details: nil))
             return
@@ -185,13 +199,17 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
             switch call.method {
             case "startLiveActivity":
                 let state = try GlanceActivityAttributes.ContentState.from(args?["content"])
-                try GlanceLiveActivityManager.start(activityId: activityId, state: state)
+                try GlanceLiveActivityManager.start(activityId: activityId, state: state, options: options)
                 result(true)
             case "updateLiveActivity":
                 let state = try GlanceActivityAttributes.ContentState.from(args?["content"])
                 Task {
                     await self.finish(result) {
-                        try await GlanceLiveActivityManager.update(activityId: activityId, state: state)
+                        try await GlanceLiveActivityManager.update(
+                            activityId: activityId,
+                            state: state,
+                            options: options
+                        )
                     }
                 }
             default:
@@ -655,5 +673,26 @@ extension GlanceWidgetIosPlugin {
     @objc(sceneDidBecomeActive:)
     public func sceneDidBecomeActive(_ scene: UIScene) {
         widgetManager.drainPendingActions()
+    }
+}
+
+/// Streams Live Activity push tokens and state changes to Dart.
+final class GlanceLiveActivityStreamHandler: NSObject, FlutterStreamHandler {
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+#if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            GlanceLiveActivityObserver.shared.setSink { events($0) }
+        }
+#endif
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+#if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            GlanceLiveActivityObserver.shared.setSink(nil)
+        }
+#endif
+        return nil
     }
 }

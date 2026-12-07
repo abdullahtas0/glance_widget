@@ -583,13 +583,24 @@ class GlanceWidget {
   /// Your app needs `NSSupportsLiveActivities` in its `Info.plist` and a copy
   /// of `GlanceLiveActivityWidget.swift` in its widget extension; see
   /// WIDGET_SETUP.md.
+  ///
+  /// Pass [pushUpdates] to have ActivityKit issue a push token for the
+  /// activity; it arrives on [liveActivityEvents] and your server sends
+  /// updates to it. That needs the Push Notifications capability and a real
+  /// device. [options] set the stale date and relevance score.
   static Future<void> startLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    bool pushUpdates = false,
+    LiveActivityOptions? options,
   }) {
     return GlancePlatformGuard.guardVoid(
-      () =>
-          _platform.startLiveActivity(activityId: activityId, content: content),
+      () => _platform.startLiveActivity(
+        activityId: activityId,
+        content: content,
+        pushUpdates: pushUpdates,
+        options: options,
+      ),
     );
   }
 
@@ -600,17 +611,44 @@ class GlanceWidget {
   /// app may have been relaunched since it started. An activity outlives the
   /// process that requested it, and the plugin finds it again by
   /// [activityId] rather than by anything held in memory.
+  ///
+  /// [options] can move the stale date, change the relevance score, and
+  /// carry a [LiveActivityAlert] that lights the screen for this update.
   static Future<void> updateLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    LiveActivityOptions? options,
   }) {
     return GlancePlatformGuard.guardVoid(
       () => _platform.updateLiveActivity(
         activityId: activityId,
         content: content,
+        options: options,
       ),
     );
   }
+
+  /// Ends every Live Activity your app has running -- for a sign-out, or
+  /// when the app has lost track of what it started.
+  static Future<void> endAllLiveActivities({
+    LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
+  }) {
+    return GlancePlatformGuard.guardVoid(
+      () => _platform.endAllLiveActivities(dismissal: dismissal),
+    );
+  }
+
+  /// Push tokens and state changes of your Live Activities.
+  ///
+  /// A [LiveActivityEventType.pushToken] event carries the token for one
+  /// activity started with `pushUpdates: true`; send it to your server. On iOS
+  /// 17.2+ a [LiveActivityEventType.pushToStartToken] event carries the token
+  /// that starts an activity by push. [LiveActivityEventType.state] reports an
+  /// activity ending, being dismissed or going stale -- including when the
+  /// user dismisses it. Tokens need a real device; the simulator never issues
+  /// them. Empty on Android.
+  static Stream<LiveActivityEvent> get liveActivityEvents =>
+      GlancePlatformGuard.guardStream(() => _platform.liveActivityEvents);
 
   /// Ends a running Live Activity.
   ///

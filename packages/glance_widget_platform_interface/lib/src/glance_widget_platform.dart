@@ -158,17 +158,27 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// iOS 16.2+ only. Android throws [UnsupportedError]: its nearest equivalent,
   /// Android 16's Live Updates, is a notification rather than a widget and is
   /// not something this plugin can stand in for.
+  ///
+  /// With [pushUpdates] the activity is requested with an ActivityKit push
+  /// token, delivered on [liveActivityEvents]; your server sends updates to
+  /// it. [options] set the stale date and relevance.
   Future<void> startLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    bool pushUpdates = false,
+    LiveActivityOptions? options,
   }) {
     throw UnimplementedError('startLiveActivity() has not been implemented.');
   }
 
   /// Replaces the content of a running Live Activity.
+  ///
+  /// [options] can set a new stale date and relevance, and an alert to show
+  /// with this update.
   Future<void> updateLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    LiveActivityOptions? options,
   }) {
     throw UnimplementedError('updateLiveActivity() has not been implemented.');
   }
@@ -181,6 +191,25 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
     LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
   }) {
     throw UnimplementedError('endLiveActivity() has not been implemented.');
+  }
+
+  /// Ends every Live Activity this app has running.
+  ///
+  /// For a sign-out or an app reset, where the app no longer knows which
+  /// activities it started -- they outlive the process.
+  Future<void> endAllLiveActivities({
+    LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
+  }) {
+    throw UnimplementedError(
+      'endAllLiveActivities() has not been implemented.',
+    );
+  }
+
+  /// Push tokens and state changes of the app's Live Activities.
+  ///
+  /// Empty on platforms without Live Activities.
+  Stream<LiveActivityEvent> get liveActivityEvents {
+    throw UnimplementedError('liveActivityEvents has not been implemented.');
   }
 
   /// Whether an activity started under [activityId] is still running.

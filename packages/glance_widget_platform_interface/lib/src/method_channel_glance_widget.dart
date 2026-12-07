@@ -343,14 +343,22 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   Future<void> startLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    bool pushUpdates = false,
+    LiveActivityOptions? options,
   }) async {
     WidgetData.checkNotEmpty(activityId, 'activityId');
     content.validate();
+    options?.validate();
     await _liveActivity<void>(
       'startLiveActivity',
       'Failed to start Live Activity',
       (_) {},
-      <String, Object?>{'activityId': activityId, 'content': content.toMap()},
+      <String, Object?>{
+        'activityId': activityId,
+        'content': content.toMap(),
+        if (pushUpdates) 'pushUpdates': true,
+        ...?options?.toMap(),
+      },
     );
   }
 
@@ -358,16 +366,53 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   Future<void> updateLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    LiveActivityOptions? options,
   }) async {
     WidgetData.checkNotEmpty(activityId, 'activityId');
     content.validate();
+    options?.validate();
     await _liveActivity<void>(
       'updateLiveActivity',
       'Failed to update Live Activity',
       (_) {},
-      <String, Object?>{'activityId': activityId, 'content': content.toMap()},
+      <String, Object?>{
+        'activityId': activityId,
+        'content': content.toMap(),
+        ...?options?.toMap(),
+      },
     );
   }
+
+  @override
+  Future<void> endAllLiveActivities({
+    LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
+  }) async {
+    await _liveActivity<void>(
+      'endAllLiveActivities',
+      'Failed to end Live Activities',
+      (_) {},
+      <String, Object?>{'dismissal': dismissal.wireName},
+    );
+  }
+
+  /// Push tokens and state changes, from iOS.
+  static const EventChannel _liveActivityChannel = EventChannel(
+    'glance_widget/live_activity_tokens',
+  );
+
+  Stream<LiveActivityEvent>? _liveActivityEvents;
+
+  @override
+  Stream<LiveActivityEvent> get liveActivityEvents =>
+      _liveActivityEvents ??= _liveActivityChannel
+          .receiveBroadcastStream()
+          .where((event) => event is Map)
+          .map((event) => LiveActivityEvent.fromMap(event! as Map))
+          .handleError((Object error) {
+            // No Live Activities on this platform: an empty stream, as
+            // documented, rather than an error every listener must catch.
+          }, test: (error) => error is MissingPluginException)
+          .asBroadcastStream();
 
   @override
   Future<void> endLiveActivity({
