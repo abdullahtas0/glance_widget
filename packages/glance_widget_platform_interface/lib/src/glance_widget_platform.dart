@@ -289,6 +289,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   ///   valuePrefix: r'$',
   /// );
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<void> configureBackgroundUpdate({
     required String widgetId,
     required String template,
@@ -314,6 +318,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// ```dart
   /// await GlanceWidget.cancelBackgroundUpdate('crypto_btc');
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<void> cancelBackgroundUpdate(String widgetId) {
     throw UnimplementedError(
       'cancelBackgroundUpdate() has not been implemented.',
@@ -335,6 +343,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// print('Configured: ${status['isConfigured']}');
   /// print('Work state: ${status['workState']}');
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<Map<String, dynamic>> getBackgroundUpdateStatus(String widgetId) {
     throw UnimplementedError(
       'getBackgroundUpdateStatus() has not been implemented.',
@@ -413,6 +425,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// // Then test immediately
   /// await GlanceWidget.testBackgroundUpdate('crypto_btc');
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<void> testBackgroundUpdate(String widgetId) {
     throw UnimplementedError(
       'testBackgroundUpdate() has not been implemented.',

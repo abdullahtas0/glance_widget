@@ -96,6 +96,17 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
         case "startLiveActivity", "updateLiveActivity", "endLiveActivity",
              "areLiveActivitiesEnabled", "isLiveActivityRunning":
             handleLiveActivity(call, result: result)
+        case "configureBackgroundUpdate", "cancelBackgroundUpdate",
+             "getBackgroundUpdateStatus", "testBackgroundUpdate":
+            // WorkManager-driven polling is Android only. iOS refreshes
+            // through WidgetKit timelines and push updates instead. A typed
+            // error rather than `notImplemented`, so Dart can tell "this
+            // platform cannot" apart from "the plugin is missing".
+            result(FlutterError(
+                code: "unsupported",
+                message: "\(call.method) is Android only; use configureTimelineRefresh or widget push updates on iOS",
+                details: nil
+            ))
         case "completeWidgetConfiguration":
             // iOS handles configuration differently through the system.
             result(true)

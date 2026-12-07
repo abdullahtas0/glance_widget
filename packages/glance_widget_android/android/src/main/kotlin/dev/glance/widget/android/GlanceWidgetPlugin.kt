@@ -292,17 +292,31 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
             }
 
             "setGlobalTheme" -> {
+                @Suppress("UNCHECKED_CAST")
                 val theme = call.arguments as? Map<String, Any?>
                 if (theme != null) {
-                    GlanceWidgetManager.setGlobalTheme(context, theme)
-                    result.success(true)
+                    // Answered once every placed widget has the theme, so a
+                    // caller awaiting this sees the result rather than racing it.
+                    replyWith(result) { GlanceWidgetManager.applyGlobalTheme(context, theme) }
                 } else {
                     result.error("INVALID_ARGS", "Missing theme data", null)
                 }
             }
 
             "forceRefreshAll" -> {
-                GlanceWidgetManager.forceRefreshAll(context)
+                replyWith(result) { GlanceWidgetManager.refreshAll(context) }
+            }
+
+            "getWidgetPushToken" -> {
+                // Widget push updates are an iOS 26 feature; Android has no
+                // token to give. Documented as null rather than an error.
+                result.success(null)
+            }
+
+            "configureTimelineRefresh", "cancelTimelineRefresh" -> {
+                // WidgetKit timelines have no Android counterpart; Glance
+                // widgets redraw when their state changes. Accepted as a
+                // no-op so cross-platform code does not need a branch.
                 result.success(true)
             }
 

@@ -885,27 +885,33 @@ object GlanceWidgetManager {
         }
     }
 
+    private fun allTemplates(): List<Pair<Class<out GlanceAppWidget>, GlanceAppWidget>> = listOf(
+        SimpleGlanceWidget::class.java to SimpleGlanceWidget(),
+        ProgressGlanceWidget::class.java to ProgressGlanceWidget(),
+        ListGlanceWidget::class.java to ListGlanceWidget(),
+        CalendarGlanceWidget::class.java to CalendarGlanceWidget(),
+        ImageGlanceWidget::class.java to ImageGlanceWidget(),
+        ChartGlanceWidget::class.java to ChartGlanceWidget(),
+        GaugeGlanceWidget::class.java to GaugeGlanceWidget()
+    )
+
     /**
-     * Sets the global theme for all widgets.
+     * Sets the global theme for all widgets, without waiting for it.
      */
     fun setGlobalTheme(context: Context, theme: Map<String, Any?>) {
-        scope.launch {
+        scope.launch { applyGlobalTheme(context, theme) }
+    }
+
+    /**
+     * Applies [theme] to every placed widget and returns once all are redrawn.
+     */
+    suspend fun applyGlobalTheme(context: Context, theme: Map<String, Any?>): UpdateResult =
+        withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "Setting global theme")
-                // Update all widget types
-                listOf(
-                    SimpleGlanceWidget::class.java to SimpleGlanceWidget(),
-                    ProgressGlanceWidget::class.java to ProgressGlanceWidget(),
-                    ListGlanceWidget::class.java to ListGlanceWidget(),
-                    CalendarGlanceWidget::class.java to CalendarGlanceWidget(),
-                    ImageGlanceWidget::class.java to ImageGlanceWidget(),
-                    ChartGlanceWidget::class.java to ChartGlanceWidget(),
-                    GaugeGlanceWidget::class.java to GaugeGlanceWidget()
-                ).forEach { (clazz, widget) ->
-                    val manager = GlanceAppWidgetManager(context)
-                    val glanceIds = manager.getGlanceIds(clazz)
-
-                    glanceIds.forEach { glanceId ->
+                val manager = GlanceAppWidgetManager(context)
+                allTemplates().forEach { (clazz, widget) ->
+                    manager.getGlanceIds(clazz).forEach { glanceId ->
                         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                             prefs.toMutablePreferences().apply {
                                 applyTheme(this, theme)
@@ -916,50 +922,42 @@ object GlanceWidgetManager {
                     }
                 }
                 Log.d(TAG, "Global theme set successfully")
+                UpdateResult.Success
             } catch (e: CancellationException) {
-            // Cancellation is not an update failure. Swallowing it here would
-            // report a cancelled coroutine as a rejected update and break
-            // structured concurrency for every caller upstream.
-            throw e
-        } catch (e: Exception) {
+                throw e
+            } catch (e: Exception) {
                 Log.e(TAG, "Failed to set global theme", e)
+                UpdateResult.Error(UpdateResult.ERROR_UPDATE_FAILED, "Failed to set global theme: ${e.message}")
             }
         }
+
+    /**
+     * Force refreshes all widgets, without waiting for it.
+     */
+    fun forceRefreshAll(context: Context) {
+        scope.launch { refreshAll(context) }
     }
 
     /**
-     * Force refreshes all widgets.
+     * Redraws every placed widget and returns once all are done.
      */
-    fun forceRefreshAll(context: Context) {
-        scope.launch {
+    suspend fun refreshAll(context: Context): UpdateResult =
+        withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "Force refreshing all widgets")
-                listOf(
-                    SimpleGlanceWidget::class.java to SimpleGlanceWidget(),
-                    ProgressGlanceWidget::class.java to ProgressGlanceWidget(),
-                    ListGlanceWidget::class.java to ListGlanceWidget(),
-                    CalendarGlanceWidget::class.java to CalendarGlanceWidget(),
-                    ImageGlanceWidget::class.java to ImageGlanceWidget(),
-                    ChartGlanceWidget::class.java to ChartGlanceWidget(),
-                    GaugeGlanceWidget::class.java to GaugeGlanceWidget()
-                ).forEach { (clazz, widget) ->
-                    val manager = GlanceAppWidgetManager(context)
-                    val glanceIds = manager.getGlanceIds(clazz)
-                    glanceIds.forEach { glanceId ->
-                        widget.update(context, glanceId)
-                    }
+                val manager = GlanceAppWidgetManager(context)
+                allTemplates().forEach { (clazz, widget) ->
+                    manager.getGlanceIds(clazz).forEach { glanceId -> widget.update(context, glanceId) }
                 }
                 Log.d(TAG, "All widgets refreshed successfully")
+                UpdateResult.Success
             } catch (e: CancellationException) {
-            // Cancellation is not an update failure. Swallowing it here would
-            // report a cancelled coroutine as a rejected update and break
-            // structured concurrency for every caller upstream.
-            throw e
-        } catch (e: Exception) {
+                throw e
+            } catch (e: Exception) {
                 Log.e(TAG, "Failed to force refresh all widgets", e)
+                UpdateResult.Error(UpdateResult.ERROR_UPDATE_FAILED, "Failed to refresh widgets: ${e.message}")
             }
         }
-    }
 
     /**
      * The widget ids this app has data stored for, in ascending order.

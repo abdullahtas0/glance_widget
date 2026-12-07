@@ -4,9 +4,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.flutter.embedding.engine.plugins.FlutterPlugin
-import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
-import java.nio.ByteBuffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -142,7 +140,7 @@ class MultiEngineTest {
 
     private fun attach(): GlanceWidgetPlugin {
         val plugin = GlanceWidgetPlugin()
-        val binding = binding()
+        val binding = fakePluginBinding(context)
         plugin.onAttachedToEngine(binding)
         attached.add(plugin to binding)
         return plugin
@@ -154,26 +152,6 @@ class MultiEngineTest {
         attached.remove(entry)
     }
 
-    /**
-     * The binding's constructor wants a whole engine. The plugin only reads
-     * the application context and the messenger from it, so everything else
-     * is left null -- through reflection, since the Java parameters are
-     * annotated non-null.
-     */
-    private fun binding(): FlutterPlugin.FlutterPluginBinding {
-        val messenger = FakeMessenger()
-        val constructor = FlutterPlugin.FlutterPluginBinding::class.java.constructors
-            .maxByOrNull { it.parameterCount }!!
-        val args = constructor.parameterTypes.map { type ->
-            when {
-                Context::class.java.isAssignableFrom(type) -> context
-                BinaryMessenger::class.java.isAssignableFrom(type) -> messenger
-                else -> null
-            }
-        }
-        return constructor.newInstance(*args.toTypedArray()) as FlutterPlugin.FlutterPluginBinding
-    }
-
     private class RecordingSink : EventChannel.EventSink {
         val events = mutableListOf<Map<*, *>>()
         override fun success(event: Any?) {
@@ -181,11 +159,5 @@ class MultiEngineTest {
         }
         override fun error(errorCode: String?, errorMessage: String?, errorDetails: Any?) = Unit
         override fun endOfStream() = Unit
-    }
-
-    private class FakeMessenger : BinaryMessenger {
-        override fun send(channel: String, message: ByteBuffer?) = Unit
-        override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) = Unit
-        override fun setMessageHandler(channel: String, handler: BinaryMessenger.BinaryMessageHandler?) = Unit
     }
 }

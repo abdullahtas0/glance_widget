@@ -22,6 +22,10 @@ class GlanceBackground {
   /// [intervalMinutes] minimum 15 (Android WorkManager constraint).
   /// [valuePath] JSONPath expression — e.g., `$.bitcoin.usd`
   /// [subtitlePath] optional JSONPath — e.g., `$.bitcoin.change_24h`
+  ///
+  /// **Android only.** iOS has no equivalent; there the call throws a
+  /// [GlanceWidgetException] whose `isUnsupported` is true. Use
+  /// [configureTimelineRefresh] or widget push updates on iOS.
   static Future<void> configureUpdate({
     required String widgetId,
     required GlanceTemplate template,
@@ -56,11 +60,19 @@ class GlanceBackground {
   }
 
   /// Cancels background updates for a widget.
+  ///
+  /// **Android only.** iOS has no equivalent; there the call throws a
+  /// [GlanceWidgetException] whose `isUnsupported` is true. Use
+  /// [configureTimelineRefresh] or widget push updates on iOS.
   static Future<void> cancelUpdate(String widgetId) => PlatformGuard.guardVoid(
     () => GlanceWidgetPlatform.instance.cancelBackgroundUpdate(widgetId),
   );
 
   /// Gets the status of background updates for a widget.
+  ///
+  /// **Android only.** iOS has no equivalent; there the call throws a
+  /// [GlanceWidgetException] whose `isUnsupported` is true. Use
+  /// [configureTimelineRefresh] or widget push updates on iOS.
   static Future<Map<String, dynamic>> getUpdateStatus(String widgetId) =>
       PlatformGuard.guard(
         () => GlanceWidgetPlatform.instance.getBackgroundUpdateStatus(widgetId),
@@ -68,6 +80,10 @@ class GlanceBackground {
       );
 
   /// Triggers a one-time background update immediately (for testing).
+  ///
+  /// **Android only.** iOS has no equivalent; there the call throws a
+  /// [GlanceWidgetException] whose `isUnsupported` is true. Use
+  /// [configureTimelineRefresh] or widget push updates on iOS.
   static Future<void> testUpdate(String widgetId) => PlatformGuard.guardVoid(
     () => GlanceWidgetPlatform.instance.testBackgroundUpdate(widgetId),
   );

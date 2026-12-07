@@ -48,8 +48,29 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   ]) async {
     try {
       return await _methodChannel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // A platform without the method answers `notImplemented`. That is a
+      // permanent property of the platform, not a bug, so it is reported as
+      // one typed exception instead of leaking a MissingPluginException.
+      throw GlanceWidgetException.unsupported(method, context: context);
     } on PlatformException catch (e) {
       throw GlanceWidgetException.fromPlatformException(e, context: context);
+    }
+  }
+
+  /// Like [_invoke], but answers `null` where the platform does not support
+  /// [method] -- for queries whose documented answer on such a platform is
+  /// "nothing", such as a push token on Android.
+  Future<T?> _invokeOrNull<T>(
+    String method,
+    String context, [
+    Object? arguments,
+  ]) async {
+    try {
+      return await _invoke<T>(method, context, arguments);
+    } on GlanceWidgetException catch (e) {
+      if (e.isUnsupported) return null;
+      rethrow;
     }
   }
 
@@ -444,12 +465,14 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   /// This token can be sent to your server to trigger widget updates via APNs.
   /// Returns `null` when the platform has no token yet.
   @override
-  Future<String?> getWidgetPushToken() =>
-      _invoke<String>('getWidgetPushToken', 'Failed to get widget push token');
+  Future<String?> getWidgetPushToken() => _invokeOrNull<String>(
+    'getWidgetPushToken',
+    'Failed to get widget push token',
+  );
 
   @override
   Future<bool> isWidgetPushSupported() async {
-    final result = await _invoke<bool>(
+    final result = await _invokeOrNull<bool>(
       'isWidgetPushSupported',
       'Failed to check widget push support',
     );
