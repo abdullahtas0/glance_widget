@@ -1,7 +1,11 @@
 package dev.glance.widget.android
 
 import android.content.Context
+import android.content.Intent
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.PluginRegistry
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -18,7 +22,12 @@ import kotlinx.coroutines.withContext
 /**
  * GlanceWidgetPlugin - Flutter plugin for Jetpack Glance widgets.
  */
-class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.StreamHandler {
+class GlanceWidgetPlugin :
+    FlutterPlugin,
+    MethodCallHandler,
+    EventChannel.StreamHandler,
+    ActivityAware,
+    PluginRegistry.NewIntentListener {
     private lateinit var methodChannel: MethodChannel
     private lateinit var eventChannel: EventChannel
     private lateinit var context: Context
@@ -423,6 +432,35 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
 
             else -> result.notImplemented()
         }
+    }
+
+    // ActivityAware: a widget tap starts the launch activity with the tap in
+    // its extras (see WidgetTapIntent). A cold start hands it over here...
+
+    private var activityBinding: ActivityPluginBinding? = null
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activityBinding = binding
+        binding.addOnNewIntentListener(this)
+        WidgetTapIntent.consume(context, binding.activity.intent, launchedApp = true)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
+        onAttachedToActivity(binding)
+
+    override fun onDetachedFromActivity() {
+        activityBinding?.removeOnNewIntentListener(this)
+        activityBinding = null
+    }
+
+    // ...and an app that is already running gets it as a new intent.
+    override fun onNewIntent(intent: Intent): Boolean {
+        // Not claimed: the same intent may carry a deep link that a router
+        // plugin still needs to see.
+        WidgetTapIntent.consume(context, intent)
+        return false
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {

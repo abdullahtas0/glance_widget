@@ -148,6 +148,25 @@ object GlanceWidgetManager {
     val isDarkKey = booleanPreferencesKey("isDark")
     val useDynamicColorKey = booleanPreferencesKey("useDynamicColor")
 
+    /**
+     * The tap that started the app's activity, if a widget did. Kept for the
+     * life of the process so Dart can ask for it after it has set up its
+     * listeners -- by then the event itself may already have gone by.
+     */
+    @Volatile
+    var initialLaunchAction: Map<String, Any?>? = null
+        private set
+
+    fun recordInitialLaunchAction(tap: WidgetTapIntent.Tap) {
+        if (initialLaunchAction != null) return
+        initialLaunchAction = buildMap {
+            put("widgetId", tap.widgetId)
+            put("type", tap.actionType)
+            put("timestamp", System.currentTimeMillis())
+            tap.payload?.let { put("payload", it) }
+        }
+    }
+
     fun initialize(context: Context) {
         // Load persisted active widget IDs
         loadActiveWidgetIds(context)

@@ -1,8 +1,6 @@
 package dev.glance.widget.android.templates
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -14,7 +12,6 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.itemsIndexed
@@ -32,10 +29,10 @@ import dev.glance.widget.android.CornerRadius
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
 import dev.glance.widget.android.widgetColors
-import dev.glance.widget.android.ReportActionCallback
 import dev.glance.widget.android.WidgetSizeClass
 import dev.glance.widget.android.WidgetSlots
 import dev.glance.widget.android.WidgetTypeScale
+import dev.glance.widget.android.WidgetTapIntent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,17 +108,9 @@ internal fun CalendarWidgetContent(prefs: Preferences) {
             .fillMaxSize()
             .background(colors.background)
             .cornerRadius(CornerRadius.dpFor(prefs[GlanceWidgetManager.borderRadiusKey]).dp)
-            // Not a lambda action: that runs in a process the system may
-            // have started purely to deliver this tap, with no Flutter engine
-            // in it, so the event went to a null sink and vanished. A deep link
-            // still starts the activity -- the launch is the notification.
-            .clickable(
-                if (deepLinkUri != null) {
-                    actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri)))
-                } else {
-                    ReportActionCallback.tap(widgetId, "tap")
-                }
-            )
+            // Opens the app (or the deep link) and carries the tap with it;
+            // the plugin reports it to Dart once the activity is up.
+            .clickable(WidgetTapIntent.action(LocalContext.current, widgetId, deepLinkUri))
             .padding(WidgetTypeScale.padding(sizeClass))
     ) {
         // The events are the widget. The header is 56dp of date block plus
@@ -266,11 +255,8 @@ private fun CalendarEventRow(
             .fillMaxWidth()
             .padding(vertical = 6.dp)
             .clickable(
-                ReportActionCallback.tapAt(
-                    widgetId,
-                    "eventTap",
-                    index,
-                    indexName = "index"
+                WidgetTapIntent.action(
+                    LocalContext.current, widgetId, null, "eventTap", index, indexName = "index"
                 )
             ),
         verticalAlignment = Alignment.CenterVertically

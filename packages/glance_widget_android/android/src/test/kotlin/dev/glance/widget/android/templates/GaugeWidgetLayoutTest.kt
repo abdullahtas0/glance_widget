@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.test.core.app.ApplicationProvider
 import androidx.glance.testing.unit.hasText
 import dev.glance.widget.android.GlanceWidgetManager
 import org.junit.Test
@@ -44,6 +45,7 @@ class GaugeWidgetLayoutTest {
 
     @Test
     fun `a tall slot shows every metric`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { GaugeWidgetContent(prefs) }
 
@@ -54,6 +56,7 @@ class GaugeWidgetLayoutTest {
 
     @Test
     fun `the default slot shows two rows and stops`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 110.dp))
         provideComposable { GaugeWidgetContent(prefs) }
 
@@ -67,6 +70,7 @@ class GaugeWidgetLayoutTest {
 
     @Test
     fun `the smallest slot shows one row and no title`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { GaugeWidgetContent(prefs) }
 
@@ -78,6 +82,7 @@ class GaugeWidgetLayoutTest {
 
     @Test
     fun `metric labels survive every size`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         // Unlike a widget title, a metric label is not a restatement of what is
         // under it. With several readings on screen an unlabelled number does
         // not say which reading it is, so the label is never what gets dropped.
@@ -89,6 +94,7 @@ class GaugeWidgetLayoutTest {
     @Test
     fun `a single metric is not broken by the compact layout`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             setAppWidgetSize(DpSize(110.dp, 40.dp))
             provideComposable {
                 GaugeWidgetContent(
@@ -104,6 +110,7 @@ class GaugeWidgetLayoutTest {
 
     @Test
     fun `a zero-height slot still renders`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(0.dp, 0.dp))
         provideComposable { GaugeWidgetContent(prefs) }
         onNode(hasText("41%")).assertExists()
