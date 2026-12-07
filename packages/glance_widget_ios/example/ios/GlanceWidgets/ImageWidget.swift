@@ -201,10 +201,7 @@ struct ImageWidgetEntryView: View {
     // MARK: - Computed Properties
 
     private var widgetURL: URL? {
-        if let deepLink = entry.data.deepLinkUri, let url = URL(string: deepLink) {
-            return url
-        }
-        return URL(string: "glancewidget://action?widgetId=\(entry.data.widgetId)&type=tap")
+        GlanceWidgetActionLink.tap(widgetId: entry.data.widgetId, deepLinkUri: entry.data.deepLinkUri)
     }
 
     /// Not private so `ImageWidgetFitTests` can pin it.

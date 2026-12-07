@@ -104,11 +104,28 @@ public class GlanceWidgetManager {
         loadActiveWidgetIds()
     }
 
+    /// Events that arrived before Dart started listening.
+    ///
+    /// A tap that cold-starts the app is delivered by UIKit during launch,
+    /// well before the Dart side has subscribed to the event channel. Sent to
+    /// a nil sink it was simply lost, so the very tap that opened the app was
+    /// the one Dart never saw. They are held here and flushed to the first
+    /// listener. Bounded, so an app that never listens cannot grow it.
+    private var undeliveredEvents: [[String: Any]] = []
+    static let undeliveredCapacity = 32
+
     /// Sets the Flutter event sink for sending widget actions back to Flutter
     public func setEventSink(_ sink: FlutterEventSink?) {
         eventSinkLock.lock()
-        defer { eventSinkLock.unlock() }
         self.eventSink = sink
+        let backlog = sink == nil ? [] : undeliveredEvents
+        if sink != nil { undeliveredEvents.removeAll() }
+        eventSinkLock.unlock()
+
+        guard let sink, !backlog.isEmpty else { return }
+        DispatchQueue.main.async {
+            backlog.forEach { sink($0) }
+        }
     }
 
     // MARK: - Widget Updates
@@ -590,10 +607,17 @@ public class GlanceWidgetManager {
 
         eventSinkLock.lock()
         let sink = eventSink
+        if sink == nil {
+            undeliveredEvents.append(event)
+            if undeliveredEvents.count > GlanceWidgetManager.undeliveredCapacity {
+                undeliveredEvents.removeFirst(undeliveredEvents.count - GlanceWidgetManager.undeliveredCapacity)
+            }
+        }
         eventSinkLock.unlock()
 
+        guard let sink else { return }
         DispatchQueue.main.async {
-            sink?(event)
+            sink(event)
         }
     }
 

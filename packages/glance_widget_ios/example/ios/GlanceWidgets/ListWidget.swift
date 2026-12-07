@@ -305,8 +305,10 @@ struct ListWidgetEntryView: View {
                 .buttonStyle(.plain)
             }
 
-            // Rest of the row is tappable with itemTap action
-            Link(destination: itemURL(index: index)) {
+            // Rest of the row is tappable with itemTap action. `itemURL` is
+            // only nil for an id no URL can carry; the row then just opens the
+            // app instead of crashing the extension on a force-unwrap.
+            Link(destination: itemURL(index: index) ?? GlanceWidgetActionLink.fallback) {
                 HStack(spacing: 8) {
                     // Icon (if provided)
                     if let iconName = item.iconName {
@@ -339,11 +341,15 @@ struct ListWidgetEntryView: View {
 
     // MARK: - URLs
 
-    private func itemURL(index: Int) -> URL {
+    private func itemURL(index: Int) -> URL? {
         if let deepLink = entry.data.deepLinkUri, let url = URL(string: deepLink) {
             return url
         }
-        return URL(string: "glancewidget://action?widgetId=\(entry.data.widgetId)&type=itemTap&itemIndex=\(index)")!
+        return GlanceWidgetActionLink.url(
+            widgetId: entry.data.widgetId,
+            type: "itemTap",
+            extra: ["itemIndex": String(index)]
+        )
     }
 
     // MARK: - Dynamic Sizing

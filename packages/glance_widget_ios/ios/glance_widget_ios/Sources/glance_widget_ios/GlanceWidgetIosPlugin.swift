@@ -29,8 +29,30 @@ public class GlanceWidgetIosPlugin: NSObject, FlutterPlugin, FlutterStreamHandle
         registrar.addMethodCallDelegate(instance, channel: methodChannel)
         eventChannel.setStreamHandler(instance)
 
-        // Set up URL handling for widget taps
+        // Widget taps arrive as URLs. An app that has adopted UIScene gets
+        // them through its scene, never through the app delegate, so both
+        // lifecycles are registered for.
         registrar.addApplicationDelegate(instance)
+        registerSceneDelegate(instance, with: registrar)
+    }
+
+    /// Registers [instance] for scene callbacks where the engine supports it.
+    ///
+    /// `addSceneDelegate:` and `FlutterSceneLifeCycleDelegate` only exist in
+    /// Flutter 3.38 and later, and this plugin still supports older engines.
+    /// Naming either directly would stop it compiling there, so the selector is
+    /// looked up at runtime and the protocol conformance is added the same way;
+    /// the scene methods below carry the exact Objective-C selectors the engine
+    /// calls.
+    static func registerSceneDelegate(_ instance: GlanceWidgetIosPlugin, with registrar: FlutterPluginRegistrar) {
+        let selector = NSSelectorFromString("addSceneDelegate:")
+        let target = registrar as AnyObject
+        guard target.responds(to: selector) else { return }
+        if let proto = objc_getProtocol("FlutterSceneLifeCycleDelegate"),
+           !class_conformsToProtocol(GlanceWidgetIosPlugin.self, proto) {
+            class_addProtocol(GlanceWidgetIosPlugin.self, proto)
+        }
+        _ = target.perform(selector, with: instance)
     }
 
     // MARK: - FlutterPlugin
@@ -522,46 +544,65 @@ extension GlanceWidgetIosPlugin {
         open url: URL,
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
-        // Handle URLs from widget taps: glancewidget://action?widgetId=xxx&type=tap
-        guard url.scheme == "glancewidget",
-              url.host == "action" else {
-            return false
-        }
+        handleWidgetURL(url)
+    }
 
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        var params: [String: Any] = [:]
-
-        components?.queryItems?.forEach { item in
-            if let value = item.value {
-                // Try to parse as Int for index values
-                if let intValue = Int(value) {
-                    params[item.name] = intValue
-                } else if value == "true" {
-                    params[item.name] = true
-                } else if value == "false" {
-                    params[item.name] = false
-                } else {
-                    params[item.name] = value
-                }
-            }
-        }
-
-        if let widgetId = params["widgetId"] as? String,
-           let actionType = params["type"] as? String {
-
-            // Build payload from remaining params
-            var payload: [String: Any] = [:]
-            for (key, value) in params where key != "widgetId" && key != "type" {
-                payload[key] = value
-            }
-
-            widgetManager.sendActionEvent(
-                widgetId: widgetId,
-                actionType: actionType,
-                payload: payload.isEmpty ? nil : payload
-            )
-        }
-
+    /// Turns a `glancewidget://action?...` URL into an event for Dart.
+    ///
+    /// Answers whether the URL was a widget action, so that a URL meant for
+    /// some other part of the app is left to whoever owns it.
+    @discardableResult
+    func handleWidgetURL(_ url: URL) -> Bool {
+        guard let action = GlanceActionURL.parse(url) else { return false }
+        widgetManager.sendActionEvent(
+            widgetId: action.widgetId,
+            actionType: action.type,
+            payload: action.eventPayload
+        )
         return true
+    }
+
+    /// Handles every widget URL in [urls]; answers whether any was one.
+    @discardableResult
+    func handleWidgetURLs<S: Sequence>(_ urls: S) -> Bool where S.Element == URL {
+        var handled = false
+        for url in urls where handleWidgetURL(url) {
+            handled = true
+        }
+        return handled
+    }
+}
+
+// MARK: - UIScene lifecycle
+
+/// The same three hooks for an app that has adopted UIScene. Under a scene
+/// lifecycle UIKit never calls `application(_:open:options:)`: a tap on a
+/// widget that opens the app reaches the scene instead, and before this the
+/// event never got to Dart at all.
+///
+/// The selectors are spelled out because the protocol is attached at runtime
+/// (see `registerSceneDelegate`) and the engine finds these by selector.
+extension GlanceWidgetIosPlugin {
+    /// A cold start from a widget tap: the URL arrives with the connection.
+    @objc(scene:willConnectToSession:options:)
+    public func scene(
+        _ scene: UIScene,
+        willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions?
+    ) -> Bool {
+        guard let contexts = connectionOptions?.urlContexts else { return false }
+        return handleWidgetURLs(contexts.map(\.url))
+    }
+
+    /// A tap while the app is already running.
+    @objc(scene:openURLContexts:)
+    public func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) -> Bool {
+        handleWidgetURLs(URLContexts.map(\.url))
+    }
+
+    /// The scene counterpart of `applicationDidBecomeActive(_:)`.
+    @objc(sceneDidBecomeActive:)
+    public func sceneDidBecomeActive(_ scene: UIScene) {
+        widgetManager.drainPendingActions()
     }
 }

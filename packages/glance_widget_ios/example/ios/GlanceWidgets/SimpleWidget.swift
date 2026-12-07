@@ -197,10 +197,7 @@ struct SimpleWidgetEntryView: View {
     }
 
     private var widgetURL: URL? {
-        if let deepLink = entry.data.deepLinkUri, let url = URL(string: deepLink) {
-            return url
-        }
-        return URL(string: "glancewidget://action?widgetId=\(entry.data.widgetId)&type=tap")
+        GlanceWidgetActionLink.tap(widgetId: entry.data.widgetId, deepLinkUri: entry.data.deepLinkUri)
     }
 
     // MARK: - Dynamic Sizing
