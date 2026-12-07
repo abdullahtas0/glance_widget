@@ -18,6 +18,7 @@ flutter:
       android:
         package: dev.glance.widget.android
         pluginClass: GlanceWidgetPlugin
+        dartPluginClass: GlanceWidgetAndroid
 
 dependencies:
   flutter:

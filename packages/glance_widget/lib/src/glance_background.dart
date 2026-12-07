@@ -1,5 +1,5 @@
-import 'package:glance_widget/src/glance_config.dart';
 import 'package:glance_widget/src/json_path_validator.dart';
+import 'package:glance_widget/src/platform_guard.dart';
 import 'package:glance_widget_platform_interface/glance_widget_platform_interface.dart';
 
 /// Background update and timeline refresh operations.
@@ -61,7 +61,7 @@ class GlanceBackground {
             '${supportedTemplates.map((t) => t.name).join(', ')}',
       );
     }
-    return PlatformGuard.guardVoid(() async {
+    return GlancePlatformGuard.guardVoid(() async {
       JsonPathValidator.validate(valuePath);
       if (subtitlePath != null) JsonPathValidator.validate(subtitlePath);
 
@@ -87,9 +87,10 @@ class GlanceBackground {
   /// **Android only.** iOS has no equivalent; there the call throws a
   /// [GlanceWidgetException] whose `isUnsupported` is true. Use
   /// [configureTimelineRefresh] or widget push updates on iOS.
-  static Future<void> cancelUpdate(String widgetId) => PlatformGuard.guardVoid(
-    () => GlanceWidgetPlatform.instance.cancelBackgroundUpdate(widgetId),
-  );
+  static Future<void> cancelUpdate(String widgetId) =>
+      GlancePlatformGuard.guardVoid(
+        () => GlanceWidgetPlatform.instance.cancelBackgroundUpdate(widgetId),
+      );
 
   /// Gets the status of background updates for a widget.
   ///
@@ -97,7 +98,7 @@ class GlanceBackground {
   /// [GlanceWidgetException] whose `isUnsupported` is true. Use
   /// [configureTimelineRefresh] or widget push updates on iOS.
   static Future<Map<String, dynamic>> getUpdateStatus(String widgetId) =>
-      PlatformGuard.guard(
+      GlancePlatformGuard.guard(
         () => GlanceWidgetPlatform.instance.getBackgroundUpdateStatus(widgetId),
         <String, dynamic>{'widgetId': widgetId, 'isConfigured': false},
       );
@@ -107,9 +108,10 @@ class GlanceBackground {
   /// **Android only.** iOS has no equivalent; there the call throws a
   /// [GlanceWidgetException] whose `isUnsupported` is true. Use
   /// [configureTimelineRefresh] or widget push updates on iOS.
-  static Future<void> testUpdate(String widgetId) => PlatformGuard.guardVoid(
-    () => GlanceWidgetPlatform.instance.testBackgroundUpdate(widgetId),
-  );
+  static Future<void> testUpdate(String widgetId) =>
+      GlancePlatformGuard.guardVoid(
+        () => GlanceWidgetPlatform.instance.testBackgroundUpdate(widgetId),
+      );
 
   /// Configures iOS timeline-based refresh for a widget.
   ///
@@ -118,7 +120,7 @@ class GlanceBackground {
   static Future<void> configureTimelineRefresh({
     required String widgetId,
     int intervalMinutes = 30,
-  }) => PlatformGuard.guardVoid(
+  }) => GlancePlatformGuard.guardVoid(
     () => GlanceWidgetPlatform.instance.configureTimelineRefresh(
       widgetId: widgetId,
       intervalMinutes: intervalMinutes < 5 ? 5 : intervalMinutes,
@@ -127,7 +129,7 @@ class GlanceBackground {
 
   /// Cancels iOS timeline-based refresh for a widget.
   static Future<void> cancelTimelineRefresh(String widgetId) =>
-      PlatformGuard.guardVoid(
+      GlancePlatformGuard.guardVoid(
         () => GlanceWidgetPlatform.instance.cancelTimelineRefresh(widgetId),
       );
 }

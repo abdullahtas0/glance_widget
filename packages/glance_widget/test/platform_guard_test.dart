@@ -1,18 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glance_widget/src/glance_config.dart';
+import 'package:glance_widget/src/platform_guard.dart';
 
 void main() {
+  _deprecatedAliasStillWorks();
+
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
-    PlatformGuard.resetWarningLatch();
+    GlancePlatformGuard.resetWarningLatch();
   });
 
-  group('PlatformGuard.guard', () {
+  group('GlancePlatformGuard.guard', () {
     test('answers the fallback on an unsupported platform', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
 
-      final result = await PlatformGuard.guard(
+      final result = await GlancePlatformGuard.guard(
         () async => 'executed',
         'default',
       );
@@ -23,7 +26,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
 
       await expectLater(
-        PlatformGuard.guard(() async => 'executed', 'default'),
+        GlancePlatformGuard.guard(() async => 'executed', 'default'),
         completion('default'),
       );
     });
@@ -31,7 +34,7 @@ void main() {
     test('executes the action on Android', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
-      final result = await PlatformGuard.guard(
+      final result = await GlancePlatformGuard.guard(
         () async => 'executed',
         'default',
       );
@@ -41,7 +44,7 @@ void main() {
     test('executes the action on iOS', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 
-      final result = await PlatformGuard.guard(
+      final result = await GlancePlatformGuard.guard(
         () async => 'executed',
         'default',
       );
@@ -52,7 +55,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
       await expectLater(
-        PlatformGuard.guard<String>(
+        GlancePlatformGuard.guard<String>(
           () async => throw StateError('boom'),
           'default',
         ),
@@ -61,12 +64,12 @@ void main() {
     });
   });
 
-  group('PlatformGuard.guardVoid', () {
+  group('GlancePlatformGuard.guardVoid', () {
     test('skips the action on an unsupported platform', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       var ran = false;
 
-      await PlatformGuard.guardVoid(() async {
+      await GlancePlatformGuard.guardVoid(() async {
         ran = true;
       });
 
@@ -77,7 +80,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       var ran = false;
 
-      await PlatformGuard.guardVoid(() async {
+      await GlancePlatformGuard.guardVoid(() async {
         ran = true;
       });
 
@@ -88,17 +91,17 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
       await expectLater(
-        PlatformGuard.guardVoid(() async => throw StateError('boom')),
+        GlancePlatformGuard.guardVoid(() async => throw StateError('boom')),
         throwsA(isA<StateError>()),
       );
     });
   });
 
-  group('PlatformGuard.guardStream', () {
+  group('GlancePlatformGuard.guardStream', () {
     test('yields an empty stream on an unsupported platform', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
 
-      final events = await PlatformGuard.guardStream(
+      final events = await GlancePlatformGuard.guardStream(
         () => Stream<int>.fromIterable(<int>[1, 2, 3]),
       ).toList();
 
@@ -108,7 +111,7 @@ void main() {
     test('yields the real stream on a supported platform', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
-      final events = await PlatformGuard.guardStream(
+      final events = await GlancePlatformGuard.guardStream(
         () => Stream<int>.fromIterable(<int>[1, 2, 3]),
       ).toList();
 
@@ -138,5 +141,13 @@ void main() {
         expect(GlanceConfig.isSupported, isFalse, reason: platform.name);
       }
     });
+  });
+}
+
+void _deprecatedAliasStillWorks() {
+  test('the deprecated PlatformGuard export still behaves the same', () async {
+    // ignore: deprecated_member_use_from_same_package
+    final answer = await PlatformGuard.guard(() async => 1, 0);
+    expect(answer, GlanceConfig.isSupported ? 1 : 0);
   });
 }

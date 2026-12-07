@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:glance_widget/src/glance_config.dart';
+import 'package:glance_widget/src/platform_guard.dart';
 import 'package:glance_widget_platform_interface/glance_widget_platform_interface.dart';
 
 /// Main class for creating and updating Glance widgets.
@@ -99,7 +100,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateSimpleWidget(
         widgetId: id,
         data: SimpleWidgetData(
@@ -151,7 +152,7 @@ class GlanceWidget {
     List<GlanceWidgetUpdate> updates, {
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateBatch(updates, theme: theme),
     );
   }
@@ -187,7 +188,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateProgressWidget(
         widgetId: id,
         data: ProgressWidgetData(
@@ -231,7 +232,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateListWidget(
         widgetId: id,
         data: ListWidgetData(
@@ -275,7 +276,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateImageWidget(
         widgetId: id,
         data: ImageWidgetData(
@@ -320,7 +321,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateChartWidget(
         widgetId: id,
         data: ChartWidgetData(
@@ -363,7 +364,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateCalendarWidget(
         widgetId: id,
         data: CalendarWidgetData(
@@ -403,7 +404,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateGaugeWidget(
         widgetId: id,
         data: GaugeWidgetData(
@@ -427,14 +428,14 @@ class GlanceWidget {
   /// await GlanceWidget.setTheme(GlanceTheme.dark());
   /// ```
   static Future<void> setTheme(GlanceTheme theme) {
-    return PlatformGuard.guardVoid(() => _platform.setGlobalTheme(theme));
+    return GlancePlatformGuard.guardVoid(() => _platform.setGlobalTheme(theme));
   }
 
   /// Forces a refresh of all widgets.
   ///
   /// Useful when you need to ensure all widgets are updated immediately.
   static Future<void> refreshAll() {
-    return PlatformGuard.guardVoid(() => _platform.forceRefreshAll());
+    return GlancePlatformGuard.guardVoid(() => _platform.forceRefreshAll());
   }
 
   /// The widget ids this app has data stored for, in ascending order.
@@ -457,7 +458,7 @@ class GlanceWidget {
   /// Before v2.0.0 this returned every id the app had ever written, on both
   /// platforms, in a nondeterministic order. See #13.
   static Future<List<String>> getActiveWidgetIds() {
-    return PlatformGuard.guard(
+    return GlancePlatformGuard.guard(
       () => _platform.getActiveWidgetIds(),
       <String>[],
     );
@@ -497,7 +498,10 @@ class GlanceWidget {
   ///
   /// On a platform this plugin does not support, returns null.
   static Future<GlanceWidgetSnapshot?> getWidgetData(String widgetId) {
-    return PlatformGuard.guard(() => _platform.getWidgetData(widgetId), null);
+    return GlancePlatformGuard.guard(
+      () => _platform.getWidgetData(widgetId),
+      null,
+    );
   }
 
   /// Drops everything stored for [widgetId].
@@ -515,7 +519,9 @@ class GlanceWidget {
   /// or is deliberately being reset. On iOS it is the only way an id is ever
   /// dropped.
   static Future<void> forgetWidget(String widgetId) {
-    return PlatformGuard.guardVoid(() => _platform.forgetWidget(widgetId));
+    return GlancePlatformGuard.guardVoid(
+      () => _platform.forgetWidget(widgetId),
+    );
   }
 
   /// Starts a Live Activity: the Lock Screen card and, on a device that has
@@ -553,7 +559,7 @@ class GlanceWidget {
     required String activityId,
     required LiveActivityContent content,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () =>
           _platform.startLiveActivity(activityId: activityId, content: content),
     );
@@ -570,7 +576,7 @@ class GlanceWidget {
     required String activityId,
     required LiveActivityContent content,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateLiveActivity(
         activityId: activityId,
         content: content,
@@ -588,7 +594,7 @@ class GlanceWidget {
     LiveActivityContent? content,
     LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.endLiveActivity(
         activityId: activityId,
         content: content,
@@ -607,7 +613,7 @@ class GlanceWidget {
   ///
   /// `false` on every platform that has no Live Activities.
   static Future<bool> isLiveActivityRunning(String activityId) {
-    return PlatformGuard.guard(
+    return GlancePlatformGuard.guard(
       () => _platform.isLiveActivityRunning(activityId),
       false,
     );
@@ -620,7 +626,7 @@ class GlanceWidget {
   /// Activities at all. This is the call to branch on: the three above throw
   /// on Android rather than doing nothing quietly.
   static Future<bool> areLiveActivitiesEnabled() {
-    return PlatformGuard.guard(
+    return GlancePlatformGuard.guard(
       () => _platform.areLiveActivitiesEnabled(),
       false,
     );
@@ -638,7 +644,7 @@ class GlanceWidget {
   /// });
   /// ```
   static Stream<GlanceWidgetAction> get onAction =>
-      PlatformGuard.guardStream(() => _platform.onWidgetAction);
+      GlancePlatformGuard.guardStream(() => _platform.onWidgetAction);
 
   /// Gets the Widget Push Token for server-triggered updates (iOS 26+).
   ///
@@ -657,7 +663,10 @@ class GlanceWidget {
   /// }
   /// ```
   static Future<String?> getWidgetPushToken() {
-    return PlatformGuard.guard(() => _platform.getWidgetPushToken(), null);
+    return GlancePlatformGuard.guard(
+      () => _platform.getWidgetPushToken(),
+      null,
+    );
   }
 
   /// Checks if Widget Push Updates are supported on the current platform.
@@ -676,7 +685,10 @@ class GlanceWidget {
   /// }
   /// ```
   static Future<bool> isWidgetPushSupported() {
-    return PlatformGuard.guard(() => _platform.isWidgetPushSupported(), false);
+    return GlancePlatformGuard.guard(
+      () => _platform.isWidgetPushSupported(),
+      false,
+    );
   }
 
   /// Marks widget configuration as complete.
@@ -698,7 +710,7 @@ class GlanceWidget {
   /// });
   /// ```
   static Future<void> completeWidgetConfiguration(String widgetId) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.completeWidgetConfiguration(widgetId),
     );
   }

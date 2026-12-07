@@ -17,6 +17,7 @@ flutter:
     platforms:
       ios:
         pluginClass: GlanceWidgetIosPlugin
+        dartPluginClass: GlanceWidgetIos
 
 dependencies:
   flutter:
