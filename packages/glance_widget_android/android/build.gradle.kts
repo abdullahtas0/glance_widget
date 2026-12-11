@@ -117,7 +117,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.14.0")
 
     // WorkManager for background updates
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // JVM unit tests. The routing and formatting logic is kept free of Android
     // types on purpose, so these run without Robolectric or a device.
