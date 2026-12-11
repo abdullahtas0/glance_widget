@@ -114,7 +114,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.2.1")
 
     // Gson for JSON serialization
-    implementation("com.google.code.gson:gson:2.14.0")
+    implementation("com.google.code.gson:gson:2.15.0")
 
     // WorkManager for background updates
     implementation("androidx.work:work-runtime-ktx:2.11.2")
