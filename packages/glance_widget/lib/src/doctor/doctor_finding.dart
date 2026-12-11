@@ -5,6 +5,9 @@ enum DoctorSeverity {
 
   /// Works, but something is untidy or probably not what was meant.
   warning,
+
+  /// Nothing to fix; worth knowing.
+  info,
 }
 
 /// One thing the doctor noticed about a project's native setup.

@@ -158,6 +158,12 @@ struct ProgressWidgetEntryView: View {
                             .foregroundColor(secondaryTextColor)
                             .lineLimit(1)
                     }
+
+                    // Buttons (optional). Each runs `GlanceActionIntent` in
+                    // place; the app is not opened.
+                    if let buttons = entry.data.actions, !buttons.isEmpty {
+                        GlanceButtonRow(widgetId: entry.data.widgetId, buttons: buttons, theme: theme)
+                    }
                 }
                 .padding(dynamicPadding(for: size))
             }
@@ -267,10 +273,7 @@ struct ProgressWidgetEntryView: View {
     // MARK: - Computed Properties
 
     private var widgetURL: URL? {
-        if let deepLink = entry.data.deepLinkUri, let url = URL(string: deepLink) {
-            return url
-        }
-        return URL(string: "glancewidget://action?widgetId=\(entry.data.widgetId)&type=tap")
+        GlanceWidgetActionLink.tap(widgetId: entry.data.widgetId, deepLinkUri: entry.data.deepLinkUri)
     }
 
     // MARK: - Dynamic Sizing
@@ -374,6 +377,7 @@ struct ProgressWidget: Widget {
         .configurationDisplayName("Progress Widget")
         .description("Display progress with circular or linear indicator. Great for goals, downloads, or completion status.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

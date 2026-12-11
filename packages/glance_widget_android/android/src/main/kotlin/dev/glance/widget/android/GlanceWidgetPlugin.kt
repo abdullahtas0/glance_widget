@@ -1,7 +1,11 @@
 package dev.glance.widget.android
 
 import android.content.Context
+import android.content.Intent
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.PluginRegistry
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -18,7 +22,12 @@ import kotlinx.coroutines.withContext
 /**
  * GlanceWidgetPlugin - Flutter plugin for Jetpack Glance widgets.
  */
-class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.StreamHandler {
+class GlanceWidgetPlugin :
+    FlutterPlugin,
+    MethodCallHandler,
+    EventChannel.StreamHandler,
+    ActivityAware,
+    PluginRegistry.NewIntentListener {
     private lateinit var methodChannel: MethodChannel
     private lateinit var eventChannel: EventChannel
     private lateinit var context: Context
@@ -46,16 +55,21 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
         )
         eventChannel.setStreamHandler(this)
 
-        // Initialize the widget manager
-        GlanceWidgetManager.initialize(context, eventSink)
+        // Only loads persisted state. It must not touch the event sinks: other
+        // engines in this process may already be listening.
+        GlanceWidgetManager.initialize(context)
+        // Android 15+ widget picker previews; at most once a day.
+        GlancePreviewPublisher.publishIfDue(context)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         replyScope.cancel()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
+        // Only this engine's sink. The manager is process-wide and another
+        // engine may still be attached and listening.
+        eventSink?.let { GlanceWidgetManager.removeEventSink(it) }
         eventSink = null
-        GlanceWidgetManager.cleanup()
     }
 
     /**
@@ -93,33 +107,7 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
      * plugin should still get its other nineteen widgets updated.
      */
     private suspend fun applyBatchEntry(entry: BatchEntry): UpdateResult =
-        when (entry.template) {
-            "simple" -> GlanceWidgetManager.updateSimpleWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "progress" -> GlanceWidgetManager.updateProgressWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "list" -> GlanceWidgetManager.updateListWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "image" -> GlanceWidgetManager.updateImageWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "chart" -> GlanceWidgetManager.updateChartWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "calendar" -> GlanceWidgetManager.updateCalendarWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            "gauge" -> GlanceWidgetManager.updateGaugeWidgetWithResult(
-                context, entry.widgetId, entry.data, entry.theme
-            )
-            else -> UpdateResult.Error(
-                "UNKNOWN_TEMPLATE",
-                "This version of glance_widget_android does not know the template '${entry.template}'"
-            )
-        }
+        GlanceWidgetManager.applyUpdate(context, entry.template, entry.widgetId, entry.data, entry.theme)
 
     /**
      * Applies every entry and answers with the ones that failed.
@@ -289,18 +277,63 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
             }
 
             "setGlobalTheme" -> {
+                @Suppress("UNCHECKED_CAST")
                 val theme = call.arguments as? Map<String, Any?>
                 if (theme != null) {
-                    GlanceWidgetManager.setGlobalTheme(context, theme)
-                    result.success(true)
+                    // Answered once every placed widget has the theme, so a
+                    // caller awaiting this sees the result rather than racing it.
+                    replyWith(result) { GlanceWidgetManager.applyGlobalTheme(context, theme) }
                 } else {
                     result.error("INVALID_ARGS", "Missing theme data", null)
                 }
             }
 
             "forceRefreshAll" -> {
-                GlanceWidgetManager.forceRefreshAll(context)
+                replyWith(result) { GlanceWidgetManager.refreshAll(context) }
+            }
+
+            "registerBackgroundCallback" -> {
+                val dispatcher = (call.argument<Any>("dispatcherHandle") as? Number)?.toLong()
+                val callback = (call.argument<Any>("callbackHandle") as? Number)?.toLong()
+                if (dispatcher != null && callback != null) {
+                    GlanceBackgroundExecutor.saveHandles(context, dispatcher, callback)
+                    result.success(true)
+                } else {
+                    result.error("INVALID_ARGS", "Missing dispatcherHandle or callbackHandle", null)
+                }
+            }
+
+            "getWidgetPushToken" -> {
+                // Widget push updates are an iOS 26 feature; Android has no
+                // token to give. Documented as null rather than an error.
+                result.success(null)
+            }
+
+            "configureTimelineRefresh", "cancelTimelineRefresh" -> {
+                // WidgetKit timelines have no Android counterpart; Glance
+                // widgets redraw when their state changes. Accepted as a
+                // no-op so cross-platform code does not need a branch.
                 result.success(true)
+            }
+
+            "requestPinWidget" -> {
+                val template = call.argument<String>("template")
+                if (template == null) {
+                    result.error("INVALID_ARGS", "Missing template", null)
+                } else {
+                    result.success(InstalledWidgets.requestPin(context, template))
+                }
+            }
+
+            "getInstalledWidgets" -> {
+                replyScope.launch {
+                    val widgets = withContext(Dispatchers.IO) { InstalledWidgets.list(context) }
+                    result.success(widgets)
+                }
+            }
+
+            "getInitialLaunchAction" -> {
+                result.success(GlanceWidgetManager.initialLaunchAction)
             }
 
             "getActiveWidgetIds" -> {
@@ -385,12 +418,18 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
 
             "completeWidgetConfiguration" -> {
                 val widgetId = call.argument<String>("widgetId")
-                if (widgetId != null) {
-                    val prefs = context.getSharedPreferences("glance_widget_config", Context.MODE_PRIVATE)
-                    prefs.edit().putBoolean("configured_$widgetId", true).apply()
-                    result.success(true)
-                } else {
-                    result.error("INVALID_ARGS", "Missing widgetId", null)
+                val appWidgetId = call.argument<Int>("appWidgetId")
+                when {
+                    widgetId == null -> result.error("INVALID_ARGS", "Missing widgetId", null)
+                    appWidgetId == null -> {
+                        // 2.0 behaviour: nothing to bind, only remembered.
+                        val prefs = context.getSharedPreferences("glance_widget_config", Context.MODE_PRIVATE)
+                        prefs.edit().putBoolean("configured_$widgetId", true).apply()
+                        result.success(true)
+                    }
+                    else -> replyWith(result) {
+                        GlanceWidgetManager.completeConfiguration(context, appWidgetId, widgetId)
+                    }
                 }
             }
 
@@ -408,13 +447,43 @@ class GlanceWidgetPlugin : FlutterPlugin, MethodCallHandler, EventChannel.Stream
         }
     }
 
+    // ActivityAware: a widget tap starts the launch activity with the tap in
+    // its extras (see WidgetTapIntent). A cold start hands it over here...
+
+    private var activityBinding: ActivityPluginBinding? = null
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activityBinding = binding
+        binding.addOnNewIntentListener(this)
+        WidgetTapIntent.consume(context, binding.activity.intent, launchedApp = true)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
+        onAttachedToActivity(binding)
+
+    override fun onDetachedFromActivity() {
+        activityBinding?.removeOnNewIntentListener(this)
+        activityBinding = null
+    }
+
+    // ...and an app that is already running gets it as a new intent.
+    override fun onNewIntent(intent: Intent): Boolean {
+        // Not claimed: the same intent may carry a deep link that a router
+        // plugin still needs to see.
+        WidgetTapIntent.consume(context, intent)
+        return false
+    }
+
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        eventSink?.let { GlanceWidgetManager.removeEventSink(it) }
         eventSink = events
-        GlanceWidgetManager.setEventSink(events, context)
+        events?.let { GlanceWidgetManager.addEventSink(it, context) }
     }
 
     override fun onCancel(arguments: Any?) {
+        eventSink?.let { GlanceWidgetManager.removeEventSink(it) }
         eventSink = null
-        GlanceWidgetManager.setEventSink(null)
     }
 }

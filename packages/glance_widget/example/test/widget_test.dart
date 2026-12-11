@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glance_widget_example/main.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Taps the tab labelled [label] and settles the resulting animation.
 Future<void> openTab(WidgetTester tester, String label) async {

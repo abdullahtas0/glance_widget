@@ -1,6 +1,8 @@
 import 'dart:ui';
 
 import 'package:glance_widget/src/glance_config.dart';
+import 'package:glance_widget/src/glance_interactivity.dart';
+import 'package:glance_widget/src/platform_guard.dart';
 import 'package:glance_widget_platform_interface/glance_widget_platform_interface.dart';
 
 /// Main class for creating and updating Glance widgets.
@@ -70,6 +72,29 @@ class GlanceWidget {
   /// ```
   static bool get isSupported => GlanceConfig.isSupported;
 
+  /// Runs [callback] whenever a widget is interacted with -- a button, a
+  /// checkbox, a tap -- including while the app is closed.
+  ///
+  /// [callback] must be a top-level or static function, or an [ArgumentError]
+  /// is thrown. On Android it runs at once in a background isolate. On iOS a
+  /// closed app cannot run Dart, so interactions are queued and the callback
+  /// runs when the app next starts; an immediate visual change belongs in the
+  /// widget's App Intent instead (see the iOS setup guide).
+  ///
+  /// ```dart
+  /// @pragma('vm:entry-point')
+  /// Future<void> onWidgetAction(GlanceWidgetAction action) async {
+  ///   if (action.actionId == 'increment') { // the pressed GlanceButton's id
+  ///     await GlanceWidget.simple(id: action.widgetId, title: 'Count', value: '1');
+  ///   }
+  /// }
+  ///
+  /// await GlanceWidget.registerInteractivityCallback(onWidgetAction);
+  /// ```
+  static Future<void> registerInteractivityCallback(
+    GlanceInteractionCallback callback,
+  ) => registerGlanceInteractivityCallback(callback);
+
   /// Updates a Simple Widget with title, value, and optional subtitle.
   ///
   /// Perfect for displaying single values like:
@@ -97,9 +122,10 @@ class GlanceWidget {
     Color? subtitleColor,
     String? iconName,
     String? deepLinkUri,
+    List<GlanceButton>? actions,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateSimpleWidget(
         widgetId: id,
         data: SimpleWidgetData(
@@ -109,6 +135,7 @@ class GlanceWidget {
           subtitleColor: subtitleColor,
           iconName: iconName,
           deepLinkUri: deepLinkUri,
+          actions: actions,
         ),
         theme: theme,
       ),
@@ -151,7 +178,7 @@ class GlanceWidget {
     List<GlanceWidgetUpdate> updates, {
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateBatch(updates, theme: theme),
     );
   }
@@ -185,9 +212,10 @@ class GlanceWidget {
     Color? progressColor,
     Color? trackColor,
     String? deepLinkUri,
+    List<GlanceButton>? actions,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateProgressWidget(
         widgetId: id,
         data: ProgressWidgetData(
@@ -198,6 +226,7 @@ class GlanceWidget {
           progressColor: progressColor,
           trackColor: trackColor,
           deepLinkUri: deepLinkUri,
+          actions: actions,
         ),
         theme: theme,
       ),
@@ -231,7 +260,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateListWidget(
         widgetId: id,
         data: ListWidgetData(
@@ -275,7 +304,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateImageWidget(
         widgetId: id,
         data: ImageWidgetData(
@@ -320,7 +349,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateChartWidget(
         widgetId: id,
         data: ChartWidgetData(
@@ -363,7 +392,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateCalendarWidget(
         widgetId: id,
         data: CalendarWidgetData(
@@ -403,7 +432,7 @@ class GlanceWidget {
     String? deepLinkUri,
     GlanceTheme? theme,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateGaugeWidget(
         widgetId: id,
         data: GaugeWidgetData(
@@ -427,14 +456,14 @@ class GlanceWidget {
   /// await GlanceWidget.setTheme(GlanceTheme.dark());
   /// ```
   static Future<void> setTheme(GlanceTheme theme) {
-    return PlatformGuard.guardVoid(() => _platform.setGlobalTheme(theme));
+    return GlancePlatformGuard.guardVoid(() => _platform.setGlobalTheme(theme));
   }
 
   /// Forces a refresh of all widgets.
   ///
   /// Useful when you need to ensure all widgets are updated immediately.
   static Future<void> refreshAll() {
-    return PlatformGuard.guardVoid(() => _platform.forceRefreshAll());
+    return GlancePlatformGuard.guardVoid(() => _platform.forceRefreshAll());
   }
 
   /// The widget ids this app has data stored for, in ascending order.
@@ -457,7 +486,7 @@ class GlanceWidget {
   /// Before v2.0.0 this returned every id the app had ever written, on both
   /// platforms, in a nondeterministic order. See #13.
   static Future<List<String>> getActiveWidgetIds() {
-    return PlatformGuard.guard(
+    return GlancePlatformGuard.guard(
       () => _platform.getActiveWidgetIds(),
       <String>[],
     );
@@ -497,7 +526,10 @@ class GlanceWidget {
   ///
   /// On a platform this plugin does not support, returns null.
   static Future<GlanceWidgetSnapshot?> getWidgetData(String widgetId) {
-    return PlatformGuard.guard(() => _platform.getWidgetData(widgetId), null);
+    return GlancePlatformGuard.guard(
+      () => _platform.getWidgetData(widgetId),
+      null,
+    );
   }
 
   /// Drops everything stored for [widgetId].
@@ -515,7 +547,9 @@ class GlanceWidget {
   /// or is deliberately being reset. On iOS it is the only way an id is ever
   /// dropped.
   static Future<void> forgetWidget(String widgetId) {
-    return PlatformGuard.guardVoid(() => _platform.forgetWidget(widgetId));
+    return GlancePlatformGuard.guardVoid(
+      () => _platform.forgetWidget(widgetId),
+    );
   }
 
   /// Starts a Live Activity: the Lock Screen card and, on a device that has
@@ -549,13 +583,24 @@ class GlanceWidget {
   /// Your app needs `NSSupportsLiveActivities` in its `Info.plist` and a copy
   /// of `GlanceLiveActivityWidget.swift` in its widget extension; see
   /// WIDGET_SETUP.md.
+  ///
+  /// Pass [pushUpdates] to have ActivityKit issue a push token for the
+  /// activity; it arrives on [liveActivityEvents] and your server sends
+  /// updates to it. That needs the Push Notifications capability and a real
+  /// device. [options] set the stale date and relevance score.
   static Future<void> startLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    bool pushUpdates = false,
+    LiveActivityOptions? options,
   }) {
-    return PlatformGuard.guardVoid(
-      () =>
-          _platform.startLiveActivity(activityId: activityId, content: content),
+    return GlancePlatformGuard.guardVoid(
+      () => _platform.startLiveActivity(
+        activityId: activityId,
+        content: content,
+        pushUpdates: pushUpdates,
+        options: options,
+      ),
     );
   }
 
@@ -566,17 +611,83 @@ class GlanceWidget {
   /// app may have been relaunched since it started. An activity outlives the
   /// process that requested it, and the plugin finds it again by
   /// [activityId] rather than by anything held in memory.
+  ///
+  /// [options] can move the stale date, change the relevance score, and
+  /// carry a [LiveActivityAlert] that lights the screen for this update.
   static Future<void> updateLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    LiveActivityOptions? options,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.updateLiveActivity(
         activityId: activityId,
         content: content,
+        options: options,
       ),
     );
   }
+
+  /// Ends every Live Activity your app has running -- for a sign-out, or
+  /// when the app has lost track of what it started.
+  static Future<void> endAllLiveActivities({
+    LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
+  }) {
+    return GlancePlatformGuard.guardVoid(
+      () => _platform.endAllLiveActivities(dismissal: dismissal),
+    );
+  }
+
+  /// Asks the launcher to let the user place a [template] widget.
+  ///
+  /// Android 8+ only, and only with a launcher that supports pinning. Answers
+  /// whether the system dialog was shown -- not whether the user accepted;
+  /// watch [getInstalledWidgets] for that. The new widget shows the newest
+  /// data you have sent for its template. iOS has no way for an app to place
+  /// a widget and answers `false`: point the user at the home screen instead.
+  static Future<bool> requestPinWidget(GlanceTemplate template) {
+    return GlancePlatformGuard.guard(
+      () => _platform.requestPinWidget(template),
+      false,
+    );
+  }
+
+  /// The widgets the user has placed.
+  ///
+  /// On Android each entry has its `appWidgetId`, size, and the `widgetId` it
+  /// shows. On iOS each has its template and family; the `widgetId` lives in
+  /// the widget's own configuration and is not reported. Empty on platforms
+  /// without widgets.
+  static Future<List<GlanceInstalledWidget>> getInstalledWidgets() {
+    return GlancePlatformGuard.guard(
+      () => _platform.getInstalledWidgets(),
+      const <GlanceInstalledWidget>[],
+    );
+  }
+
+  /// The widget interaction that launched the app, or null.
+  ///
+  /// A tap that starts the app is also sent on [onAction], but usually before
+  /// the app has subscribed to it. Ask this once at startup to route to the
+  /// right screen.
+  static Future<GlanceWidgetAction?> initialLaunchAction() {
+    return GlancePlatformGuard.guard(
+      () => _platform.initialLaunchAction(),
+      null,
+    );
+  }
+
+  /// Push tokens and state changes of your Live Activities.
+  ///
+  /// A [LiveActivityEventType.pushToken] event carries the token for one
+  /// activity started with `pushUpdates: true`; send it to your server. On iOS
+  /// 17.2+ a [LiveActivityEventType.pushToStartToken] event carries the token
+  /// that starts an activity by push. [LiveActivityEventType.state] reports an
+  /// activity ending, being dismissed or going stale -- including when the
+  /// user dismisses it. Tokens need a real device; the simulator never issues
+  /// them. Empty on Android.
+  static Stream<LiveActivityEvent> get liveActivityEvents =>
+      GlancePlatformGuard.guardStream(() => _platform.liveActivityEvents);
 
   /// Ends a running Live Activity.
   ///
@@ -588,7 +699,7 @@ class GlanceWidget {
     LiveActivityContent? content,
     LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
   }) {
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => _platform.endLiveActivity(
         activityId: activityId,
         content: content,
@@ -607,7 +718,7 @@ class GlanceWidget {
   ///
   /// `false` on every platform that has no Live Activities.
   static Future<bool> isLiveActivityRunning(String activityId) {
-    return PlatformGuard.guard(
+    return GlancePlatformGuard.guard(
       () => _platform.isLiveActivityRunning(activityId),
       false,
     );
@@ -620,7 +731,7 @@ class GlanceWidget {
   /// Activities at all. This is the call to branch on: the three above throw
   /// on Android rather than doing nothing quietly.
   static Future<bool> areLiveActivitiesEnabled() {
-    return PlatformGuard.guard(
+    return GlancePlatformGuard.guard(
       () => _platform.areLiveActivitiesEnabled(),
       false,
     );
@@ -638,7 +749,7 @@ class GlanceWidget {
   /// });
   /// ```
   static Stream<GlanceWidgetAction> get onAction =>
-      PlatformGuard.guardStream(() => _platform.onWidgetAction);
+      GlancePlatformGuard.guardStream(() => _platform.onWidgetAction);
 
   /// Gets the Widget Push Token for server-triggered updates (iOS 26+).
   ///
@@ -657,7 +768,10 @@ class GlanceWidget {
   /// }
   /// ```
   static Future<String?> getWidgetPushToken() {
-    return PlatformGuard.guard(() => _platform.getWidgetPushToken(), null);
+    return GlancePlatformGuard.guard(
+      () => _platform.getWidgetPushToken(),
+      null,
+    );
   }
 
   /// Checks if Widget Push Updates are supported on the current platform.
@@ -676,30 +790,44 @@ class GlanceWidget {
   /// }
   /// ```
   static Future<bool> isWidgetPushSupported() {
-    return PlatformGuard.guard(() => _platform.isWidgetPushSupported(), false);
+    return GlancePlatformGuard.guard(
+      () => _platform.isWidgetPushSupported(),
+      false,
+    );
   }
 
-  /// Marks widget configuration as complete.
+  /// Binds a placed widget to [widgetId] after the user configured it.
   ///
-  /// Call this after the user has finished configuring a newly added widget.
-  /// The `onAction` stream will emit a `configure` action when a widget
-  /// needs configuration. After presenting a configuration UI to the user,
-  /// call this method to finalize the widget placement.
+  /// On Android, placing a widget (Android 11 and below, when the app sets
+  /// `glance_configure_on_place`) or choosing "reconfigure" on it (Android
+  /// 12+) opens the app with a [GlanceActionType.configure] action carrying
+  /// the placed widget's [GlanceWidgetAction.appWidgetId]. Show your own
+  /// screen, then call this with the `widgetId` the user chose: that widget
+  /// then shows [widgetId]'s latest data. Configuration is optional -- the
+  /// widget stays placed if the user backs out.
   ///
-  /// Example:
   /// ```dart
-  /// GlanceWidget.onAction.listen((action) {
+  /// GlanceWidget.onAction.listen((action) async {
   ///   if (action.type == GlanceActionType.configure) {
-  ///     // Show configuration UI
-  ///     showWidgetConfig(action.widgetId).then((_) {
-  ///       GlanceWidget.completeWidgetConfiguration(action.widgetId);
-  ///     });
+  ///     final chosen = await pickWidgetData(context);
+  ///     await GlanceWidget.completeWidgetConfiguration(
+  ///       chosen,
+  ///       appWidgetId: action.appWidgetId,
+  ///     );
   ///   }
   /// });
   /// ```
-  static Future<void> completeWidgetConfiguration(String widgetId) {
-    return PlatformGuard.guardVoid(
-      () => _platform.completeWidgetConfiguration(widgetId),
+  ///
+  /// On iOS configuration is the system's edit sheet; this is a no-op.
+  static Future<void> completeWidgetConfiguration(
+    String widgetId, {
+    int? appWidgetId,
+  }) {
+    return GlancePlatformGuard.guardVoid(
+      () => _platform.completeWidgetConfiguration(
+        widgetId,
+        appWidgetId: appWidgetId,
+      ),
     );
   }
 }

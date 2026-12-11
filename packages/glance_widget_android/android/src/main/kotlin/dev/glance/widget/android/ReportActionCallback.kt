@@ -36,12 +36,26 @@ class ReportActionCallback : ActionCallback {
         val widgetId = parameters[widgetIdKey] ?: return
         val actionType = parameters[actionTypeKey] ?: return
         val index = parameters[indexKey]
+        val actionId = parameters[actionIdKey]
 
+        val payload = buildMap<String, Any?> {
+            index?.let { put(parameters[indexNameKey].orEmpty(), it) }
+            actionId?.let { put("actionId", it) }
+        }.ifEmpty { null }
+
+        // The app hears about it through the event stream as before (or the
+        // queue, if it is not running)...
         GlanceWidgetManager.recordActionEvent(
             context = context,
             widgetId = widgetId,
             actionType = actionType,
-            payload = index?.let { mapOf(parameters[indexNameKey].orEmpty() to it) }
+            payload = payload
+        )
+        // ...and a registered interactivity callback runs now, in the
+        // background, whether or not the app is.
+        GlanceBackgroundExecutor.dispatch(
+            context,
+            GlanceBackgroundExecutor.eventFor(widgetId, actionType, payload)
         )
     }
 
@@ -65,6 +79,19 @@ class ReportActionCallback : ActionCallback {
          * be a silent breaking change to every existing handler.
          */
         val indexNameKey = ActionParameters.Key<String>("indexName")
+
+        /** Which button was pressed, for a widget with action buttons. */
+        val actionIdKey = ActionParameters.Key<String>("actionId")
+
+        /** The action for a press of the button [actionId] on [widgetId]'s widget. */
+        fun button(widgetId: String, actionId: String): Action =
+            actionRunCallback<ReportActionCallback>(
+                actionParametersOf(
+                    widgetIdKey to widgetId,
+                    actionTypeKey to "tap",
+                    actionIdKey to actionId
+                )
+            )
 
         /** The action for a plain tap on [widgetId]'s widget. */
         fun tap(widgetId: String, actionType: String): Action =

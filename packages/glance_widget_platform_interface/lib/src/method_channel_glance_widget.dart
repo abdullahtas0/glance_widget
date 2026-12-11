@@ -17,9 +17,10 @@ import 'package:logging/logging.dart';
 ///
 /// Every operation either completes or throws [GlanceWidgetException]. There is
 /// no success flag to inspect: the native plugins answer with an error whenever
-/// a widget could not be updated -- no widget instance on the home screen,
-/// unreachable App Group storage, a failed write -- and those arrive here as
-/// exceptions. Data that could not render at all is rejected before the call is
+/// a widget could not be updated -- unreachable App Group storage, an image
+/// that could not be stored, a failed write -- and those arrive here as
+/// exceptions. An update for a widget that is not placed yet is not one of
+/// them: it is kept and shown once the widget is added. Data that could not render at all is rejected before the call is
 /// made, with a [GlanceWidgetValidationException] naming the offending field.
 class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   /// Logger for this class.
@@ -48,8 +49,29 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   ]) async {
     try {
       return await _methodChannel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      // A platform without the method answers `notImplemented`. That is a
+      // permanent property of the platform, not a bug, so it is reported as
+      // one typed exception instead of leaking a MissingPluginException.
+      throw GlanceWidgetException.unsupported(method, context: context);
     } on PlatformException catch (e) {
       throw GlanceWidgetException.fromPlatformException(e, context: context);
+    }
+  }
+
+  /// Like [_invoke], but answers `null` where the platform does not support
+  /// [method] -- for queries whose documented answer on such a platform is
+  /// "nothing", such as a push token on Android.
+  Future<T?> _invokeOrNull<T>(
+    String method,
+    String context, [
+    Object? arguments,
+  ]) async {
+    try {
+      return await _invoke<T>(method, context, arguments);
+    } on GlanceWidgetException catch (e) {
+      if (e.isUnsupported) return null;
+      rethrow;
     }
   }
 
@@ -321,14 +343,22 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   Future<void> startLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    bool pushUpdates = false,
+    LiveActivityOptions? options,
   }) async {
     WidgetData.checkNotEmpty(activityId, 'activityId');
     content.validate();
+    options?.validate();
     await _liveActivity<void>(
       'startLiveActivity',
       'Failed to start Live Activity',
       (_) {},
-      <String, Object?>{'activityId': activityId, 'content': content.toMap()},
+      <String, Object?>{
+        'activityId': activityId,
+        'content': content.toMap(),
+        if (pushUpdates) 'pushUpdates': true,
+        ...?options?.toMap(),
+      },
     );
   }
 
@@ -336,16 +366,84 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   Future<void> updateLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    LiveActivityOptions? options,
   }) async {
     WidgetData.checkNotEmpty(activityId, 'activityId');
     content.validate();
+    options?.validate();
     await _liveActivity<void>(
       'updateLiveActivity',
       'Failed to update Live Activity',
       (_) {},
-      <String, Object?>{'activityId': activityId, 'content': content.toMap()},
+      <String, Object?>{
+        'activityId': activityId,
+        'content': content.toMap(),
+        ...?options?.toMap(),
+      },
     );
   }
+
+  @override
+  Future<void> endAllLiveActivities({
+    LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
+  }) async {
+    await _liveActivity<void>(
+      'endAllLiveActivities',
+      'Failed to end Live Activities',
+      (_) {},
+      <String, Object?>{'dismissal': dismissal.wireName},
+    );
+  }
+
+  @override
+  Future<bool> requestPinWidget(GlanceTemplate template) async =>
+      await _invokeOrNull<bool>(
+        'requestPinWidget',
+        'Failed to request a widget pin',
+        <String, Object?>{'template': template.name},
+      ) ??
+      false;
+
+  @override
+  Future<List<GlanceInstalledWidget>> getInstalledWidgets() async {
+    final result = await _invokeOrNull<List<Object?>>(
+      'getInstalledWidgets',
+      'Failed to list installed widgets',
+    );
+    return [
+      for (final entry in result ?? const <Object?>[])
+        if (entry is Map) ?GlanceInstalledWidget.fromMap(entry),
+    ];
+  }
+
+  @override
+  Future<GlanceWidgetAction?> initialLaunchAction() async {
+    final result = await _invokeOrNull<Map<Object?, Object?>>(
+      'getInitialLaunchAction',
+      'Failed to read the launch action',
+    );
+    if (result == null) return null;
+    return GlanceWidgetAction.fromMap(Map<String, dynamic>.from(result));
+  }
+
+  /// Push tokens and state changes, from iOS.
+  static const EventChannel _liveActivityChannel = EventChannel(
+    'glance_widget/live_activity_tokens',
+  );
+
+  Stream<LiveActivityEvent>? _liveActivityEvents;
+
+  @override
+  Stream<LiveActivityEvent> get liveActivityEvents =>
+      _liveActivityEvents ??= _liveActivityChannel
+          .receiveBroadcastStream()
+          .where((event) => event is Map)
+          .map((event) => LiveActivityEvent.fromMap(event! as Map))
+          .handleError((Object error) {
+            // No Live Activities on this platform: an empty stream, as
+            // documented, rather than an error every listener must catch.
+          }, test: (error) => error is MissingPluginException)
+          .asBroadcastStream();
 
   @override
   Future<void> endLiveActivity({
@@ -444,12 +542,14 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   /// This token can be sent to your server to trigger widget updates via APNs.
   /// Returns `null` when the platform has no token yet.
   @override
-  Future<String?> getWidgetPushToken() =>
-      _invoke<String>('getWidgetPushToken', 'Failed to get widget push token');
+  Future<String?> getWidgetPushToken() => _invokeOrNull<String>(
+    'getWidgetPushToken',
+    'Failed to get widget push token',
+  );
 
   @override
   Future<bool> isWidgetPushSupported() async {
-    final result = await _invoke<bool>(
+    final result = await _invokeOrNull<bool>(
       'isWidgetPushSupported',
       'Failed to check widget push support',
     );
@@ -526,10 +626,26 @@ class MethodChannelGlanceWidget extends GlanceWidgetPlatform {
   );
 
   @override
-  Future<void> completeWidgetConfiguration(String widgetId) => _mutate(
+  Future<void> registerBackgroundCallback({
+    required int dispatcherHandle,
+    required int callbackHandle,
+  }) => _mutate(
+    'registerBackgroundCallback',
+    'Failed to register the interactivity callback',
+    <String, Object?>{
+      'dispatcherHandle': dispatcherHandle,
+      'callbackHandle': callbackHandle,
+    },
+  );
+
+  @override
+  Future<void> completeWidgetConfiguration(
+    String widgetId, {
+    int? appWidgetId,
+  }) => _mutate(
     'completeWidgetConfiguration',
     'Failed to complete widget configuration',
-    <String, Object?>{'widgetId': widgetId},
+    <String, Object?>{'widgetId': widgetId, 'appWidgetId': ?appWidgetId},
   );
 
   @override

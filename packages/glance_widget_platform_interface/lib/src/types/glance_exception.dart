@@ -30,8 +30,28 @@ class GlanceWidgetException implements Exception {
     );
   }
 
+  /// Creates the exception for a call the current platform does not support.
+  ///
+  /// The native plugins answer such a call with `notImplemented` (which
+  /// Flutter surfaces as a [MissingPluginException]) or with an `unsupported`
+  /// error code. Either way it reaches the caller as this, with
+  /// [code] == [unsupportedCode], never as a raw [MissingPluginException].
+  factory GlanceWidgetException.unsupported(String method, {String? context}) {
+    final contextPrefix = context != null ? '$context: ' : '';
+    return GlanceWidgetException(
+      '$contextPrefix$method is not supported on this platform',
+      code: unsupportedCode,
+    );
+  }
+
+  /// The [code] of an exception thrown for a call this platform cannot make.
+  static const String unsupportedCode = 'unsupported';
+
   /// A human-readable description of the error.
   final String message;
+
+  /// Whether this was thrown because the platform does not support the call.
+  bool get isUnsupported => code == unsupportedCode;
 
   /// An optional error code for programmatic handling.
   ///
@@ -40,6 +60,7 @@ class GlanceWidgetException implements Exception {
   /// - `INVALID_DATA`: The widget data is malformed
   /// - `PLATFORM_ERROR`: A native platform error occurred
   /// - `THEME_ERROR`: Failed to apply theme
+  /// - `unsupported`: The platform cannot do this at all ([isUnsupported])
   final String? code;
 
   /// The underlying exception that caused this error, if any.

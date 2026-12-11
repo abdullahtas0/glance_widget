@@ -32,7 +32,11 @@ void main(List<String> arguments) {
   final report = runDoctor(root);
 
   for (final finding in report.findings) {
-    final label = finding.severity == DoctorSeverity.error ? 'error' : 'warn ';
+    final label = switch (finding.severity) {
+      DoctorSeverity.error => 'error',
+      DoctorSeverity.warning => 'warn ',
+      DoctorSeverity.info => 'info ',
+    };
     stdout.writeln('[$label] ${finding.title}');
     stdout.writeln('        ${_wrap(finding.detail)}');
     stdout.writeln();
@@ -45,15 +49,17 @@ void main(List<String> arguments) {
   }
   if (report.skipped.isNotEmpty) stdout.writeln();
 
-  if (report.findings.isEmpty && report.skipped.isEmpty) {
+  final errors = report.findings
+      .where((f) => f.severity == DoctorSeverity.error)
+      .length;
+  final warnings = report.findings
+      .where((f) => f.severity == DoctorSeverity.warning)
+      .length;
+  if (errors + warnings == 0 && report.skipped.isEmpty) {
     stdout.writeln('No problems found.');
-  } else if (report.findings.isEmpty) {
+  } else if (errors + warnings == 0) {
     stdout.writeln('No problems found in what could be inspected.');
   } else {
-    final errors = report.findings
-        .where((f) => f.severity == DoctorSeverity.error)
-        .length;
-    final warnings = report.findings.length - errors;
     stdout.writeln('$errors error(s), $warnings warning(s).');
   }
 

@@ -1,8 +1,6 @@
 package dev.glance.widget.android.templates
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -11,8 +9,6 @@ import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.*
@@ -23,13 +19,16 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.glance.widget.android.CornerRadius
+import dev.glance.widget.android.GlancePreviewPublisher
+import dev.glance.widget.android.GlanceTemplateReceiver
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
 import dev.glance.widget.android.widgetColors
-import dev.glance.widget.android.ReportActionCallback
 import dev.glance.widget.android.WidgetSizeClass
 import dev.glance.widget.android.WidgetSlots
 import dev.glance.widget.android.WidgetTypeScale
+import dev.glance.widget.android.WidgetActionButtons
+import dev.glance.widget.android.WidgetTapIntent
 
 /**
  * Simple Widget - displays title, value, and optional subtitle.
@@ -46,6 +45,11 @@ class SimpleGlanceWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             SimpleWidgetContent(prefs)
         }
+    }
+
+    /** The picker preview on Android 15+, published by `GlancePreviewPublisher`. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { SimpleWidgetContent(GlancePreviewPublisher.simpleSample()) }
     }
 
     /**
@@ -79,17 +83,9 @@ internal fun SimpleWidgetContent(prefs: Preferences) {
             .fillMaxSize()
             .background(colors.background)
             .cornerRadius(CornerRadius.dpFor(prefs[GlanceWidgetManager.borderRadiusKey]).dp)
-            // Not a lambda action: that runs in a process the system may
-            // have started purely to deliver this tap, with no Flutter engine
-            // in it, so the event went to a null sink and vanished. A deep link
-            // still starts the activity -- the launch is the notification.
-            .clickable(
-                if (deepLinkUri != null) {
-                    actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri)))
-                } else {
-                    ReportActionCallback.tap(widgetId, "tap")
-                }
-            )
+            // Opens the app (or the deep link) and carries the tap with it;
+            // the plugin reports it to Dart once the activity is up.
+            .clickable(WidgetTapIntent.action(LocalContext.current, widgetId, deepLinkUri))
             .padding(WidgetTypeScale.padding(sizeClass)),
         contentAlignment = Alignment.Center
     ) {
@@ -139,6 +135,8 @@ internal fun SimpleWidgetContent(prefs: Preferences) {
                     )
                 }
             }
+
+            WidgetActionButtons(prefs, widgetId, sizeClass, colors)
         }
     }
 }
@@ -146,6 +144,6 @@ internal fun SimpleWidgetContent(prefs: Preferences) {
 /**
  * Receiver for Simple Widget.
  */
-class SimpleWidgetReceiver : GlanceAppWidgetReceiver() {
+class SimpleWidgetReceiver : GlanceTemplateReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SimpleGlanceWidget()
 }

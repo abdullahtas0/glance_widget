@@ -96,4 +96,40 @@ internal object WidgetRecordStore {
             .remove(keyFor(widgetId))
             .apply()
     }
+
+    /**
+     * The ids recorded under [template], each with when it was last written.
+     *
+     * Records that cannot be read are skipped: this answers "which ids does
+     * the app use", and a corrupt record says nothing either way.
+     */
+    fun idsFor(context: Context, template: String): Map<String, Long> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).all.values
+            .mapNotNull { value -> (value as? String)?.let { summary(it) } }
+            .filter { it.template == template }
+            .associate { it.widgetId to it.updatedAt }
+
+    internal data class Summary(val widgetId: String, val template: String, val updatedAt: Long)
+
+    /** The id, template and time of an encoded record, or null. */
+    internal fun summary(record: String): Summary? = try {
+        @Suppress("UNCHECKED_CAST")
+        val map = gson.fromJson(record, Map::class.java) as? Map<String, Any?>
+        val id = map?.get("widgetId") as? String
+        val template = map?.get("template") as? String
+        val updatedAt = (map?.get("updatedAt") as? Number)?.toLong() ?: 0L
+        if (id == null || template == null) null else Summary(id, template, updatedAt)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The data and theme of an encoded record, as the update path takes them. */
+    @Suppress("UNCHECKED_CAST")
+    internal fun payload(record: String): Pair<Map<String, Any?>, Map<String, Any?>?>? = try {
+        val map = gson.fromJson(record, Map::class.java) as? Map<String, Any?>
+        val data = map?.get("data") as? Map<String, Any?>
+        if (data == null) null else data to (map["theme"] as? Map<String, Any?>)
+    } catch (e: Exception) {
+        null
+    }
 }

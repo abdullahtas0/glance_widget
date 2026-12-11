@@ -10,4 +10,6 @@
     android:widgetCategory="home_screen|keyguard"
     android:description="@string/calendar_widget_description"
     android:previewLayout="@layout/calendar_widget_preview"
-    android:updatePeriodMillis="0" />
+    android:updatePeriodMillis="0"
+    android:configure="dev.glance.widget.android.GlanceConfigureActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'glance_widget_ios'
-  s.version          = '1.0.0'
+  s.version          = '2.1.0'
   s.summary          = 'iOS implementation of the glance_widget plugin using WidgetKit.'
   s.description      = <<-DESC
 iOS implementation of the glance_widget plugin that provides home screen widgets

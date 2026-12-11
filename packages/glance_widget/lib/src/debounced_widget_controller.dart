@@ -50,11 +50,7 @@ class DebouncedWidgetController<T extends WidgetData> {
   }) : _innerController = GlanceWidgetController<T>(
          widgetId: widgetId,
          theme: theme,
-       ) {
-    _lifecycleListener = AppLifecycleListener(
-      onStateChange: _handleLifecycleChange,
-    );
-  }
+       );
 
   static final _log = Logger('GlanceWidget.DebouncedController');
 
@@ -69,7 +65,11 @@ class DebouncedWidgetController<T extends WidgetData> {
   /// Duration after which [isStale] returns true.
   final Duration stalenessThreshold;
 
-  late final AppLifecycleListener _lifecycleListener;
+  /// Flushes on backgrounding. Created on the first [scheduleUpdate] rather
+  /// than in the constructor, and only when a widgets binding exists: the
+  /// constructor used to require one, so the controller could not be built in
+  /// a background isolate or a plain Dart test.
+  AppLifecycleListener? _lifecycleListener;
   T? _pendingData;
   Timer? _debounceTimer;
   Timer? _maxWaitTimer;
@@ -128,6 +128,7 @@ class DebouncedWidgetController<T extends WidgetData> {
   /// If called multiple times within [debounceInterval], only the last
   /// data is dispatched. If [maxWaitTime] is exceeded, forces dispatch.
   void scheduleUpdate(T data) {
+    _ensureLifecycleListener();
     // Only count as skipped if we're replacing a pending update
     if (_pendingData != null) {
       _skippedCount++;
@@ -157,6 +158,20 @@ class DebouncedWidgetController<T extends WidgetData> {
     if (_pendingData != null) await _flush(reportToStream: false);
   }
 
+  void _ensureLifecycleListener() {
+    if (_lifecycleListener != null || _disposed) return;
+    try {
+      // Throws when no binding has been initialised, as in a background
+      // isolate that only pushes data. There is no lifecycle to follow there.
+      WidgetsBinding.instance;
+    } on Object {
+      return;
+    }
+    _lifecycleListener = AppLifecycleListener(
+      onStateChange: _handleLifecycleChange,
+    );
+  }
+
   /// Stream of action events for this widget.
   Stream<GlanceWidgetAction> get onAction => _innerController.onAction;
 
@@ -166,7 +181,7 @@ class DebouncedWidgetController<T extends WidgetData> {
     _disposed = true;
     _debounceTimer?.cancel();
     _maxWaitTimer?.cancel();
-    _lifecycleListener.dispose();
+    _lifecycleListener?.dispose();
     _innerController.dispose();
     _errorController.close();
     _log.fine(

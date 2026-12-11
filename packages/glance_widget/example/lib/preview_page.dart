@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:glance_widget/glance_widget.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows every template on both hosts, side by side.
 ///

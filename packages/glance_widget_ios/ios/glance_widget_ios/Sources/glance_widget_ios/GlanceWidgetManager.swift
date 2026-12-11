@@ -104,11 +104,28 @@ public class GlanceWidgetManager {
         loadActiveWidgetIds()
     }
 
+    /// Events that arrived before Dart started listening.
+    ///
+    /// A tap that cold-starts the app is delivered by UIKit during launch,
+    /// well before the Dart side has subscribed to the event channel. Sent to
+    /// a nil sink it was simply lost, so the very tap that opened the app was
+    /// the one Dart never saw. They are held here and flushed to the first
+    /// listener. Bounded, so an app that never listens cannot grow it.
+    private var undeliveredEvents: [[String: Any]] = []
+    static let undeliveredCapacity = 32
+
     /// Sets the Flutter event sink for sending widget actions back to Flutter
     public func setEventSink(_ sink: FlutterEventSink?) {
         eventSinkLock.lock()
-        defer { eventSinkLock.unlock() }
         self.eventSink = sink
+        let backlog = sink == nil ? [] : undeliveredEvents
+        if sink != nil { undeliveredEvents.removeAll() }
+        eventSinkLock.unlock()
+
+        guard let sink, !backlog.isEmpty else { return }
+        DispatchQueue.main.async {
+            backlog.forEach { sink($0) }
+        }
     }
 
     // MARK: - Widget Updates
@@ -548,11 +565,15 @@ public class GlanceWidgetManager {
     /// what it is handed when there is no listener, so clearing the queue then
     /// would throw the backlog away in silence -- which is exactly the failure
     /// the queue exists to prevent.
-    public func drainPendingActions() {
+    ///
+    /// `evenWithoutListener` is for the interactivity callback: once one is
+    /// registered there is somewhere to deliver to besides the stream, and the
+    /// stream's copy is kept in the undelivered buffer for a later listener.
+    public func drainPendingActions(evenWithoutListener: Bool = false) {
         eventSinkLock.lock()
         let listening = eventSink != nil
         eventSinkLock.unlock()
-        guard listening, storage.isAvailable else { return }
+        guard listening || evenWithoutListener, storage.isAvailable else { return }
 
         let raw = storage.loadDataArray(forKey: GlanceStorageKeys.pendingActions) ?? []
         guard !raw.isEmpty else { return }
@@ -563,13 +584,41 @@ public class GlanceWidgetManager {
         storage.remove(forKey: GlanceStorageKeys.pendingActions)
 
         for action in GlanceActionQueue.decode(raw) {
-            sendActionEvent(
+            let event = GlanceWidgetManager.actionEvent(
                 widgetId: action.widgetId,
                 actionType: action.type,
                 payload: GlanceActionQueue.eventPayload(for: action),
                 occurredAt: Date(timeIntervalSince1970: action.timestamp)
             )
+            deliver(event)
+            drainedActionObserver?(event)
         }
+    }
+
+    /// Told about every action drained from the extension's queue.
+    ///
+    /// The plugin uses this to hand those actions to the interactivity
+    /// callback. Only queued actions are reported: they are the ones the
+    /// extension handled with the app closed, which is what the callback is
+    /// for. A tap that opened the app reaches Dart through the stream alone.
+    public var drainedActionObserver: (([String: Any]) -> Void)?
+
+    /// The event map Dart's `GlanceWidgetAction.fromMap` reads.
+    public static func actionEvent(
+        widgetId: String,
+        actionType: String,
+        payload: [String: Any]?,
+        occurredAt: Date
+    ) -> [String: Any] {
+        var event: [String: Any] = [
+            "widgetId": widgetId,
+            "type": actionType,
+            "timestamp": Int(occurredAt.timeIntervalSince1970 * 1000)
+        ]
+        if let payload = payload {
+            event["payload"] = payload
+        }
+        return event
     }
 
     public func sendActionEvent(
@@ -578,22 +627,29 @@ public class GlanceWidgetManager {
         payload: [String: Any]? = nil,
         occurredAt: Date = Date()
     ) {
-        var event: [String: Any] = [
-            "widgetId": widgetId,
-            "type": actionType,
-            "timestamp": Int(occurredAt.timeIntervalSince1970 * 1000)
-        ]
+        deliver(GlanceWidgetManager.actionEvent(
+            widgetId: widgetId,
+            actionType: actionType,
+            payload: payload,
+            occurredAt: occurredAt
+        ))
+    }
 
-        if let payload = payload {
-            event["payload"] = payload
-        }
-
+    /// Sends [event] to the stream, or keeps it until there is a listener.
+    private func deliver(_ event: [String: Any]) {
         eventSinkLock.lock()
         let sink = eventSink
+        if sink == nil {
+            undeliveredEvents.append(event)
+            if undeliveredEvents.count > GlanceWidgetManager.undeliveredCapacity {
+                undeliveredEvents.removeFirst(undeliveredEvents.count - GlanceWidgetManager.undeliveredCapacity)
+            }
+        }
         eventSinkLock.unlock()
 
+        guard let sink else { return }
         DispatchQueue.main.async {
-            sink?(event)
+            sink(event)
         }
     }
 

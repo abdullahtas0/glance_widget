@@ -1,3 +1,23 @@
+## 2.1.0
+
+**Added:** `GlanceButton` and `actions` on `SimpleWidgetData` and
+`ProgressWidgetData`; `GlanceWidgetAction.actionId` and `appWidgetId`.
+
+**Added:** `registerBackgroundCallback`, `requestPinWidget`,
+`getInstalledWidgets` (`GlanceInstalledWidget`), `initialLaunchAction` and
+`completeWidgetConfiguration(appWidgetId:)`.
+
+**Added:** `LiveActivityOptions`, `LiveActivityAlert`, `LiveActivityEvent`,
+`liveActivityEvents`, `endAllLiveActivities`, and `pushUpdates`/`options` on
+`startLiveActivity` and `updateLiveActivity`.
+
+**Changed:** a method the platform does not implement becomes a typed
+`GlanceWidgetException(code: 'unsupported')`, or `null`/`false` for queries,
+instead of a `MissingPluginException`.
+
+All additions are concrete methods on `GlanceWidgetPlatform`, so existing
+platform implementations keep compiling.
+
 ## 2.0.1
 
 **Added:** an `example/`. This package is not depended on by apps -- it is

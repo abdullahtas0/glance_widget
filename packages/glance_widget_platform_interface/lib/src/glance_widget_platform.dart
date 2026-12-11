@@ -158,17 +158,27 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// iOS 16.2+ only. Android throws [UnsupportedError]: its nearest equivalent,
   /// Android 16's Live Updates, is a notification rather than a widget and is
   /// not something this plugin can stand in for.
+  ///
+  /// With [pushUpdates] the activity is requested with an ActivityKit push
+  /// token, delivered on [liveActivityEvents]; your server sends updates to
+  /// it. [options] set the stale date and relevance.
   Future<void> startLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    bool pushUpdates = false,
+    LiveActivityOptions? options,
   }) {
     throw UnimplementedError('startLiveActivity() has not been implemented.');
   }
 
   /// Replaces the content of a running Live Activity.
+  ///
+  /// [options] can set a new stale date and relevance, and an alert to show
+  /// with this update.
   Future<void> updateLiveActivity({
     required String activityId,
     required LiveActivityContent content,
+    LiveActivityOptions? options,
   }) {
     throw UnimplementedError('updateLiveActivity() has not been implemented.');
   }
@@ -181,6 +191,45 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
     LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
   }) {
     throw UnimplementedError('endLiveActivity() has not been implemented.');
+  }
+
+  /// Ends every Live Activity this app has running.
+  ///
+  /// For a sign-out or an app reset, where the app no longer knows which
+  /// activities it started -- they outlive the process.
+  Future<void> endAllLiveActivities({
+    LiveActivityDismissal dismissal = LiveActivityDismissal.standard,
+  }) {
+    throw UnimplementedError(
+      'endAllLiveActivities() has not been implemented.',
+    );
+  }
+
+  /// Asks the launcher to let the user place a [template] widget.
+  ///
+  /// Android 8+ with a launcher that supports pinning; answers whether the
+  /// system dialog was shown, not whether the user accepted. iOS has no such
+  /// API and answers false.
+  Future<bool> requestPinWidget(GlanceTemplate template) {
+    throw UnimplementedError('requestPinWidget() has not been implemented.');
+  }
+
+  /// The widgets the user has placed.
+  Future<List<GlanceInstalledWidget>> getInstalledWidgets() {
+    throw UnimplementedError('getInstalledWidgets() has not been implemented.');
+  }
+
+  /// The widget interaction that launched the app, or null when the app was
+  /// not started from a widget.
+  Future<GlanceWidgetAction?> initialLaunchAction() {
+    throw UnimplementedError('initialLaunchAction() has not been implemented.');
+  }
+
+  /// Push tokens and state changes of the app's Live Activities.
+  ///
+  /// Empty on platforms without Live Activities.
+  Stream<LiveActivityEvent> get liveActivityEvents {
+    throw UnimplementedError('liveActivityEvents has not been implemented.');
   }
 
   /// Whether an activity started under [activityId] is still running.
@@ -289,6 +338,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   ///   valuePrefix: r'$',
   /// );
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<void> configureBackgroundUpdate({
     required String widgetId,
     required String template,
@@ -314,6 +367,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// ```dart
   /// await GlanceWidget.cancelBackgroundUpdate('crypto_btc');
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<void> cancelBackgroundUpdate(String widgetId) {
     throw UnimplementedError(
       'cancelBackgroundUpdate() has not been implemented.',
@@ -335,6 +392,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// print('Configured: ${status['isConfigured']}');
   /// print('Work state: ${status['workState']}');
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<Map<String, dynamic>> getBackgroundUpdateStatus(String widgetId) {
     throw UnimplementedError(
       'getBackgroundUpdateStatus() has not been implemented.',
@@ -384,15 +445,35 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
     );
   }
 
+  /// Stores the handles the native side needs to run Dart in the background
+  /// when a widget is interacted with.
+  ///
+  /// [dispatcherHandle] is the raw `CallbackHandle` of the package's
+  /// background entry point; [callbackHandle] is the app's own top-level
+  /// callback. Android starts a headless engine with the first and hands it
+  /// the second; iOS delivers queued interactions to it the next time Dart
+  /// runs. Call this through `GlanceWidget.registerInteractivityCallback`.
+  Future<void> registerBackgroundCallback({
+    required int dispatcherHandle,
+    required int callbackHandle,
+  }) {
+    throw UnimplementedError(
+      'registerBackgroundCallback() has not been implemented.',
+    );
+  }
+
   /// Marks widget configuration as complete.
   ///
   /// Call this after the user has finished configuring a widget
-  /// (e.g., selected which data to display). This tells the platform
-  /// to finalize the widget placement.
+  /// (e.g., selected which data to display).
   ///
-  /// On Android, this completes the configuration activity result.
-  /// On iOS, this is a no-op as configuration is handled by the system.
-  Future<void> completeWidgetConfiguration(String widgetId) {
+  /// On Android, pass the [appWidgetId] from the `configure` action: the
+  /// placed widget is bound to [widgetId] and shows its latest data. On iOS,
+  /// where configuration is handled by the system, this is a no-op.
+  Future<void> completeWidgetConfiguration(
+    String widgetId, {
+    int? appWidgetId,
+  }) {
     throw UnimplementedError(
       'completeWidgetConfiguration() has not been implemented.',
     );
@@ -413,6 +494,10 @@ abstract class GlanceWidgetPlatform extends PlatformInterface {
   /// // Then test immediately
   /// await GlanceWidget.testBackgroundUpdate('crypto_btc');
   /// ```
+  ///
+  /// **Android only.** The iOS implementation answers with an `unsupported`
+  /// error, which reaches the caller as a [GlanceWidgetException] with
+  /// `isUnsupported` set.
   Future<void> testBackgroundUpdate(String widgetId) {
     throw UnimplementedError(
       'testBackgroundUpdate() has not been implemented.',

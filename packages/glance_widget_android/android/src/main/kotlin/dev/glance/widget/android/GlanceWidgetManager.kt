@@ -57,13 +57,42 @@ object GlanceWidgetManager {
     private const val PREFS_NAME = "glance_widget_prefs"
     private const val ACTIVE_WIDGETS_KEY = "active_widget_ids"
 
-    // Managed coroutine scope with SupervisorJob for proper lifecycle management
-    private val supervisorJob = SupervisorJob()
-    private val scope = CoroutineScope(Dispatchers.IO + supervisorJob)
+    /**
+     * Lives as long as the process does, and is never cancelled.
+     *
+     * This object is a process-wide singleton, but a process can host more
+     * than one Flutter engine -- a background isolate, a WorkManager runner,
+     * an add-to-app screen. It used to be cancelled when any engine detached,
+     * which silently killed theme updates, refreshes and the action queue for
+     * every engine still attached. A [SupervisorJob] keeps one failed launch
+     * from taking the others down; nothing else ever needs to stop it.
+     */
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    // Thread-safe event sink management
-    private var eventSink: EventChannel.EventSink? = null
+    /** Whether work launched here still runs. Exposed for tests. */
+    internal val isScopeActive: Boolean get() = scope.isActive
+
+    /**
+     * One sink per attached engine that is listening. Each engine adds and
+     * removes only its own, so one engine going away no longer deafens the
+     * others; events go to every sink.
+     */
+    private val eventSinks = LinkedHashSet<EventChannel.EventSink>()
     private val eventSinkLock = Any()
+
+    private fun hasListener(): Boolean = synchronized(eventSinkLock) { eventSinks.isNotEmpty() }
+
+    /** Delivers [event] to every attached sink. Must run on the main thread. */
+    private fun emit(event: Map<String, Any?>) {
+        val sinks = synchronized(eventSinkLock) { eventSinks.toList() }
+        sinks.forEach { sink ->
+            try {
+                sink.success(event)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to deliver a widget event", e)
+            }
+        }
+    }
 
     // Gson instance for JSON serialization
     private val gson = Gson()
@@ -110,6 +139,15 @@ object GlanceWidgetManager {
     // Deep link key
     val deepLinkUriKey = stringPreferencesKey("deepLinkUri")
 
+    // Action buttons (Simple and Progress), as JSON: [{"id":..,"label":..}]
+    val actionsKey = stringPreferencesKey("actions")
+
+    /** Stores the buttons in [raw], or clears them when the update has none. */
+    internal fun writeActions(prefs: MutablePreferences, raw: Any?) {
+        val buttons = WidgetButtons.fromWire(raw)
+        if (buttons.isEmpty()) prefs.remove(actionsKey) else prefs[actionsKey] = WidgetButtons.encode(buttons)
+    }
+
     // Theme keys
     val backgroundColorKey = intPreferencesKey("backgroundColor")
     val textColorKey = intPreferencesKey("textColor")
@@ -119,10 +157,26 @@ object GlanceWidgetManager {
     val isDarkKey = booleanPreferencesKey("isDark")
     val useDynamicColorKey = booleanPreferencesKey("useDynamicColor")
 
-    fun initialize(context: Context, sink: EventChannel.EventSink?) {
-        synchronized(eventSinkLock) {
-            eventSink = sink
+    /**
+     * The tap that started the app's activity, if a widget did. Kept for the
+     * life of the process so Dart can ask for it after it has set up its
+     * listeners -- by then the event itself may already have gone by.
+     */
+    @Volatile
+    var initialLaunchAction: Map<String, Any?>? = null
+        private set
+
+    fun recordInitialLaunchAction(tap: WidgetTapIntent.Tap) {
+        if (initialLaunchAction != null) return
+        initialLaunchAction = buildMap {
+            put("widgetId", tap.widgetId)
+            put("type", tap.actionType)
+            put("timestamp", System.currentTimeMillis())
+            tap.payload?.let { put("payload", it) }
         }
+    }
+
+    fun initialize(context: Context) {
         // Load persisted active widget IDs
         loadActiveWidgetIds(context)
         Log.d(TAG, "GlanceWidgetManager initialized")
@@ -136,13 +190,21 @@ object GlanceWidgetManager {
      * preferences the widget process wrote to; without it the queue is left
      * alone rather than discarded.
      */
-    fun setEventSink(sink: EventChannel.EventSink?, context: Context? = null) {
+    fun addEventSink(sink: EventChannel.EventSink, context: Context? = null) {
         synchronized(eventSinkLock) {
-            eventSink = sink
-            Log.d(TAG, "EventSink ${if (sink != null) "set" else "cleared"}")
+            eventSinks.add(sink)
+            Log.d(TAG, "EventSink added (${eventSinks.size} attached)")
         }
-        if (sink != null && context != null) {
+        if (context != null) {
             drainPendingActions(context)
+        }
+    }
+
+    /** Detaches [sink] only; sinks belonging to other engines stay attached. */
+    fun removeEventSink(sink: EventChannel.EventSink) {
+        synchronized(eventSinkLock) {
+            eventSinks.remove(sink)
+            Log.d(TAG, "EventSink removed (${eventSinks.size} attached)")
         }
     }
 
@@ -161,8 +223,7 @@ object GlanceWidgetManager {
      * away in exactly the situation the queue exists for.
      */
     fun drainPendingActions(context: Context) {
-        val listening = synchronized(eventSinkLock) { eventSink != null }
-        if (!listening) return
+        if (!hasListener()) return
 
         scope.launch {
             try {
@@ -177,9 +238,7 @@ object GlanceWidgetManager {
 
                 val events = ActionQueue.decode(stored).map { ActionQueue.eventFor(it) }
                 withContext(Dispatchers.Main) {
-                    synchronized(eventSinkLock) {
-                        events.forEach { event -> eventSink?.success(event) }
-                    }
+                    events.forEach { event -> emit(event) }
                 }
                 Log.d(TAG, "Replayed ${events.size} queued widget actions")
             } catch (e: CancellationException) {
@@ -205,8 +264,7 @@ object GlanceWidgetManager {
         actionType: String,
         payload: Map<String, Any?>? = null
     ) {
-        val listening = synchronized(eventSinkLock) { eventSink != null }
-        if (listening) {
+        if (hasListener()) {
             sendActionEvent(widgetId, actionType, payload)
             return
         }
@@ -231,17 +289,6 @@ object GlanceWidgetManager {
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to queue widget action", e)
             }
-        }
-    }
-
-    /**
-     * Cleans up resources. Call this when the plugin is detached.
-     */
-    fun cleanup() {
-        Log.d(TAG, "Cleaning up GlanceWidgetManager")
-        supervisorJob.cancel()
-        synchronized(eventSinkLock) {
-            eventSink = null
         }
     }
 
@@ -271,14 +318,166 @@ object GlanceWidgetManager {
     private suspend fun resolveTargets(
         context: Context,
         widgetClass: Class<out GlanceAppWidget>,
+        template: String,
         widgetId: String
     ): WidgetInstanceResolver.Resolution<GlanceId> {
-        val instances = GlanceAppWidgetManager(context).getGlanceIds(widgetClass).map { glanceId ->
+        val instances = placedInstances(context, widgetClass)
+        val liveIds = WidgetRecordStore.idsFor(context, template).keys
+        return WidgetInstanceResolver.resolve(instances, widgetId, liveIds)
+    }
+
+    private suspend fun placedInstances(
+        context: Context,
+        widgetClass: Class<out GlanceAppWidget>
+    ): List<WidgetInstanceResolver.Instance<GlanceId>> =
+        GlanceAppWidgetManager(context).getGlanceIds(widgetClass).map { glanceId ->
             val stored =
                 getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[widgetIdKey]
             WidgetInstanceResolver.Instance(glanceId, stored)
         }
-        return WidgetInstanceResolver.resolve(instances, widgetId)
+
+    /** The template name Dart uses for [widgetClass]. */
+    internal fun templateOf(widgetClass: Class<out GlanceAppWidget>): String? = when (widgetClass) {
+        SimpleGlanceWidget::class.java -> "simple"
+        ProgressGlanceWidget::class.java -> "progress"
+        ListGlanceWidget::class.java -> "list"
+        CalendarGlanceWidget::class.java -> "calendar"
+        ImageGlanceWidget::class.java -> "image"
+        ChartGlanceWidget::class.java -> "chart"
+        GaugeGlanceWidget::class.java -> "gauge"
+        else -> null
+    }
+
+    /** Applies one update by template name, as a batch entry is applied. */
+    suspend fun applyUpdate(
+        context: Context,
+        template: String,
+        widgetId: String,
+        data: Map<String, Any?>,
+        theme: Map<String, Any?>?
+    ): UpdateResult = when (template) {
+        "simple" -> updateSimpleWidgetWithResult(context, widgetId, data, theme)
+        "progress" -> updateProgressWidgetWithResult(context, widgetId, data, theme)
+        "list" -> updateListWidgetWithResult(context, widgetId, data, theme)
+        "image" -> updateImageWidgetWithResult(context, widgetId, data, theme)
+        "chart" -> updateChartWidgetWithResult(context, widgetId, data, theme)
+        "calendar" -> updateCalendarWidgetWithResult(context, widgetId, data, theme)
+        "gauge" -> updateGaugeWidgetWithResult(context, widgetId, data, theme)
+        else -> UpdateResult.Error(
+            "UNKNOWN_TEMPLATE",
+            "This version of glance_widget_android does not know the template '$template'"
+        )
+    }
+
+    /**
+     * The template of the placed widget [appWidgetId], from its provider.
+     */
+    internal fun templateForProvider(className: String?): String? = when (className?.substringAfterLast('.')) {
+        "SimpleWidgetReceiver" -> "simple"
+        "ProgressWidgetReceiver" -> "progress"
+        "ListWidgetReceiver" -> "list"
+        "CalendarWidgetReceiver" -> "calendar"
+        "ImageWidgetReceiver" -> "image"
+        "ChartWidgetReceiver" -> "chart"
+        "GaugeWidgetReceiver" -> "gauge"
+        else -> null
+    }
+
+    private fun widgetClassFor(template: String): Class<out GlanceAppWidget>? =
+        allTemplates().map { it.first }.firstOrNull { templateOf(it) == template }
+
+    /** The `widgetId` the placed widget [appWidgetId] shows, or null. */
+    fun widgetIdFor(context: Context, appWidgetId: Int): String? = runBlocking {
+        withTimeoutOrNull(500) {
+            runCatching {
+                val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+                getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)[widgetIdKey]
+            }.getOrNull()
+        }
+    }
+
+    /**
+     * Binds the placed widget [appWidgetId] to [widgetId] and shows that
+     * widget's latest data on it.
+     *
+     * What `completeWidgetConfiguration` does. Fails with
+     * `NO_WIDGET_INSTANCE` when [appWidgetId] is not one of this app's placed
+     * widgets, and with `TEMPLATE_MISMATCH` when [widgetId]'s data was written
+     * for another template: a list cannot draw a price.
+     */
+    suspend fun completeConfiguration(context: Context, appWidgetId: Int, widgetId: String): UpdateResult {
+        val info = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)
+        val template = templateForProvider(info?.provider?.className)
+        val widgetClass = template?.let { widgetClassFor(it) }
+        val glanceId = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull()
+        if (template == null || widgetClass == null || glanceId == null) {
+            return UpdateResult.Error(
+                UpdateResult.ERROR_NO_WIDGET_INSTANCE,
+                "No placed glance widget has appWidgetId $appWidgetId"
+            )
+        }
+        val record = WidgetRecordStore.read(context, widgetId)
+        val recordTemplate = record?.let { WidgetRecordStore.summary(it)?.template }
+        if (recordTemplate != null && recordTemplate != template) {
+            return UpdateResult.Error(
+                "TEMPLATE_MISMATCH",
+                "\"$widgetId\" is a $recordTemplate widget; appWidgetId $appWidgetId is a $template widget"
+            )
+        }
+
+        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            prefs.toMutablePreferences().apply { this[widgetIdKey] = widgetId }
+        }
+        trackWidgetId(context, widgetId)
+        context.getSharedPreferences("glance_widget_config", Context.MODE_PRIVATE)
+            .edit().putBoolean("configured_$widgetId", true).apply()
+
+        val payload = record?.let { WidgetRecordStore.payload(it) }
+        return if (payload != null) {
+            applyUpdate(context, template, widgetId, payload.first, payload.second)
+        } else {
+            // Nothing recorded yet: redraw so the placeholder at least picks
+            // up the id. The bind above is what matters; a redraw that fails
+            // here is repeated by the app's first update.
+            try {
+                allTemplates().firstOrNull { it.first == widgetClass }?.second?.update(context, glanceId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not redraw configured widget $appWidgetId", e)
+            }
+            UpdateResult.Success
+        }
+    }
+
+    /**
+     * Fills widgets the user has just placed with data the app already sent.
+     *
+     * An update for a widget that is not on the home screen yet is kept rather
+     * than refused. When one is then placed, its receiver calls this, and the
+     * blank instance claims the newest record nothing else is showing -- so
+     * the widget appears with content instead of a placeholder until the app
+     * next runs.
+     */
+    fun fillNewlyPlaced(context: Context, widgetClass: Class<out GlanceAppWidget>) {
+        val template = templateOf(widgetClass) ?: return
+        scope.launch {
+            try {
+                val instances = placedInstances(context, widgetClass)
+                if (instances.none { it.widgetId.isNullOrBlank() }) return@launch
+                val pending = WidgetInstanceResolver.pendingIdFor(
+                    instances,
+                    WidgetRecordStore.idsFor(context, template)
+                ) ?: return@launch
+                val (data, theme) = WidgetRecordStore.read(context, pending)
+                    ?.let { WidgetRecordStore.payload(it) } ?: return@launch
+                applyUpdate(context, template, pending, data, theme)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not fill a newly placed $template widget", e)
+            }
+        }
     }
 
     /**
@@ -295,13 +494,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating simple widget: $widgetId")
             val widget = SimpleGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, SimpleGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, SimpleGlanceWidget::class.java, "simple", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "SimpleGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "SimpleGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "SimpleGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "simple", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -316,6 +516,7 @@ object GlanceWidgetManager {
                         (data["subtitleColor"] as? Number)?.let { this[subtitleColorKey] = it.toInt() }
                         data["iconName"]?.let { this[iconNameKey] = it as String }
                         data["deepLinkUri"]?.let { this[deepLinkUriKey] = it as String }
+                        writeActions(this, data["actions"])
                         this[timestampKey] = System.currentTimeMillis()
 
                         // Apply theme if provided
@@ -371,13 +572,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating progress widget: $widgetId")
             val widget = ProgressGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ProgressGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ProgressGlanceWidget::class.java, "progress", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ProgressGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ProgressGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ProgressGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "progress", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -393,6 +595,7 @@ object GlanceWidgetManager {
                         (data["progressColor"] as? Number)?.let { this[progressColorKey] = it.toInt() }
                         (data["trackColor"] as? Number)?.let { this[trackColorKey] = it.toInt() }
                         data["deepLinkUri"]?.let { this[deepLinkUriKey] = it as String }
+                        writeActions(this, data["actions"])
                         this[timestampKey] = System.currentTimeMillis()
 
                         // Apply theme if provided
@@ -448,13 +651,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating list widget: $widgetId")
             val widget = ListGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ListGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ListGlanceWidget::class.java, "list", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ListGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ListGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ListGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "list", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -524,13 +728,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating calendar widget: $widgetId")
             val widget = CalendarGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, CalendarGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, CalendarGlanceWidget::class.java, "calendar", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "CalendarGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "CalendarGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "CalendarGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "calendar", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -615,13 +820,14 @@ object GlanceWidgetManager {
 
             val widget = ImageGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ImageGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ImageGlanceWidget::class.java, "image", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ImageGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ImageGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ImageGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "image", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -696,13 +902,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating chart widget: $widgetId")
             val widget = ChartGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, ChartGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, ChartGlanceWidget::class.java, "chart", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "ChartGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "ChartGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "ChartGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "chart", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -787,13 +994,14 @@ object GlanceWidgetManager {
             Log.d(TAG, "Updating gauge widget: $widgetId")
             val widget = GaugeGlanceWidget()
             val glanceIds =
-                when (val targets = resolveTargets(context, GaugeGlanceWidget::class.java, widgetId)) {
+                when (val targets = resolveTargets(context, GaugeGlanceWidget::class.java, "gauge", widgetId)) {
                     is WidgetInstanceResolver.Resolution.NoTarget -> {
-                        Log.w(TAG, "GaugeGlanceWidget \"$widgetId\": ${targets.reason}")
-                        return UpdateResult.Error(
-                            UpdateResult.ERROR_NO_WIDGET_INSTANCE,
-                            "GaugeGlanceWidget \"$widgetId\": ${targets.reason}"
-                        )
+                        // Not an error: the data is kept, and a widget placed
+                        // later shows it straight away (see fillNewlyPlaced).
+                        // iOS behaves the same way.
+                        Log.i(TAG, "GaugeGlanceWidget \"$widgetId\": ${targets.reason}; kept for later")
+                        recordWidget(context, widgetId, "gauge", data, theme)
+                        return UpdateResult.Success
                     }
                     is WidgetInstanceResolver.Resolution.Targets -> targets.handles
                 }
@@ -866,27 +1074,33 @@ object GlanceWidgetManager {
         }
     }
 
+    private fun allTemplates(): List<Pair<Class<out GlanceAppWidget>, GlanceAppWidget>> = listOf(
+        SimpleGlanceWidget::class.java to SimpleGlanceWidget(),
+        ProgressGlanceWidget::class.java to ProgressGlanceWidget(),
+        ListGlanceWidget::class.java to ListGlanceWidget(),
+        CalendarGlanceWidget::class.java to CalendarGlanceWidget(),
+        ImageGlanceWidget::class.java to ImageGlanceWidget(),
+        ChartGlanceWidget::class.java to ChartGlanceWidget(),
+        GaugeGlanceWidget::class.java to GaugeGlanceWidget()
+    )
+
     /**
-     * Sets the global theme for all widgets.
+     * Sets the global theme for all widgets, without waiting for it.
      */
     fun setGlobalTheme(context: Context, theme: Map<String, Any?>) {
-        scope.launch {
+        scope.launch { applyGlobalTheme(context, theme) }
+    }
+
+    /**
+     * Applies [theme] to every placed widget and returns once all are redrawn.
+     */
+    suspend fun applyGlobalTheme(context: Context, theme: Map<String, Any?>): UpdateResult =
+        withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "Setting global theme")
-                // Update all widget types
-                listOf(
-                    SimpleGlanceWidget::class.java to SimpleGlanceWidget(),
-                    ProgressGlanceWidget::class.java to ProgressGlanceWidget(),
-                    ListGlanceWidget::class.java to ListGlanceWidget(),
-                    CalendarGlanceWidget::class.java to CalendarGlanceWidget(),
-                    ImageGlanceWidget::class.java to ImageGlanceWidget(),
-                    ChartGlanceWidget::class.java to ChartGlanceWidget(),
-                    GaugeGlanceWidget::class.java to GaugeGlanceWidget()
-                ).forEach { (clazz, widget) ->
-                    val manager = GlanceAppWidgetManager(context)
-                    val glanceIds = manager.getGlanceIds(clazz)
-
-                    glanceIds.forEach { glanceId ->
+                val manager = GlanceAppWidgetManager(context)
+                allTemplates().forEach { (clazz, widget) ->
+                    manager.getGlanceIds(clazz).forEach { glanceId ->
                         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                             prefs.toMutablePreferences().apply {
                                 applyTheme(this, theme)
@@ -897,50 +1111,42 @@ object GlanceWidgetManager {
                     }
                 }
                 Log.d(TAG, "Global theme set successfully")
+                UpdateResult.Success
             } catch (e: CancellationException) {
-            // Cancellation is not an update failure. Swallowing it here would
-            // report a cancelled coroutine as a rejected update and break
-            // structured concurrency for every caller upstream.
-            throw e
-        } catch (e: Exception) {
+                throw e
+            } catch (e: Exception) {
                 Log.e(TAG, "Failed to set global theme", e)
+                UpdateResult.Error(UpdateResult.ERROR_UPDATE_FAILED, "Failed to set global theme: ${e.message}")
             }
         }
+
+    /**
+     * Force refreshes all widgets, without waiting for it.
+     */
+    fun forceRefreshAll(context: Context) {
+        scope.launch { refreshAll(context) }
     }
 
     /**
-     * Force refreshes all widgets.
+     * Redraws every placed widget and returns once all are done.
      */
-    fun forceRefreshAll(context: Context) {
-        scope.launch {
+    suspend fun refreshAll(context: Context): UpdateResult =
+        withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "Force refreshing all widgets")
-                listOf(
-                    SimpleGlanceWidget::class.java to SimpleGlanceWidget(),
-                    ProgressGlanceWidget::class.java to ProgressGlanceWidget(),
-                    ListGlanceWidget::class.java to ListGlanceWidget(),
-                    CalendarGlanceWidget::class.java to CalendarGlanceWidget(),
-                    ImageGlanceWidget::class.java to ImageGlanceWidget(),
-                    ChartGlanceWidget::class.java to ChartGlanceWidget(),
-                    GaugeGlanceWidget::class.java to GaugeGlanceWidget()
-                ).forEach { (clazz, widget) ->
-                    val manager = GlanceAppWidgetManager(context)
-                    val glanceIds = manager.getGlanceIds(clazz)
-                    glanceIds.forEach { glanceId ->
-                        widget.update(context, glanceId)
-                    }
+                val manager = GlanceAppWidgetManager(context)
+                allTemplates().forEach { (clazz, widget) ->
+                    manager.getGlanceIds(clazz).forEach { glanceId -> widget.update(context, glanceId) }
                 }
                 Log.d(TAG, "All widgets refreshed successfully")
+                UpdateResult.Success
             } catch (e: CancellationException) {
-            // Cancellation is not an update failure. Swallowing it here would
-            // report a cancelled coroutine as a rejected update and break
-            // structured concurrency for every caller upstream.
-            throw e
-        } catch (e: Exception) {
+                throw e
+            } catch (e: Exception) {
                 Log.e(TAG, "Failed to force refresh all widgets", e)
+                UpdateResult.Error(UpdateResult.ERROR_UPDATE_FAILED, "Failed to refresh widgets: ${e.message}")
             }
         }
-    }
 
     /**
      * The widget ids this app has data stored for, in ascending order.
@@ -974,19 +1180,8 @@ object GlanceWidgetManager {
 
         // Use main dispatcher for UI thread safety
         CoroutineScope(Dispatchers.Main).launch {
-            synchronized(eventSinkLock) {
-                try {
-                    eventSink?.success(event)
-                    Log.d(TAG, "Action event sent: $actionType for widget $widgetId")
-                } catch (e: CancellationException) {
-            // Cancellation is not an update failure. Swallowing it here would
-            // report a cancelled coroutine as a rejected update and break
-            // structured concurrency for every caller upstream.
-            throw e
-        } catch (e: Exception) {
-                    Log.e(TAG, "Failed to send action event", e)
-                }
-            }
+            emit(event)
+            Log.d(TAG, "Action event sent: $actionType for widget $widgetId")
         }
     }
 
@@ -1003,7 +1198,7 @@ object GlanceWidgetManager {
     /**
      * Serializes list items to JSON string.
      */
-    private fun serializeItems(items: List<Map<String, Any?>>): String {
+    internal fun serializeItems(items: List<Map<String, Any?>>): String {
         return try {
             gson.toJson(items)
         } catch (e: CancellationException) {

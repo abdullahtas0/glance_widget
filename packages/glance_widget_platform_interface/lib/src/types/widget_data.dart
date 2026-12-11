@@ -114,6 +114,7 @@ class SimpleWidgetData extends WidgetData {
     this.subtitleColor,
     this.iconName,
     this.iconBase64,
+    this.actions,
     super.deepLinkUri,
   }) : assert(title.length > 0, 'title cannot be empty'),
        assert(value.length > 0, 'value cannot be empty');
@@ -126,6 +127,7 @@ class SimpleWidgetData extends WidgetData {
     subtitleColor: reader.color('subtitleColor'),
     iconName: reader.optionalString('iconName'),
     iconBase64: reader.optionalString('iconBase64'),
+    actions: GlanceButton._read(reader),
     deepLinkUri: reader.optionalString('deepLinkUri'),
   );
 
@@ -147,10 +149,14 @@ class SimpleWidgetData extends WidgetData {
   /// Optional custom icon as base64 encoded image.
   final String? iconBase64;
 
+  /// Buttons shown under the value, at most [GlanceButton.maxPerWidget].
+  final List<GlanceButton>? actions;
+
   @override
   void validate() {
     WidgetData.checkNotEmpty(title, 'title');
     WidgetData.checkNotEmpty(value, 'value');
+    GlanceButton.validateAll(actions);
   }
 
   @override
@@ -164,8 +170,77 @@ class SimpleWidgetData extends WidgetData {
     'subtitleColor': subtitleColor?.toARGB32(),
     'iconName': iconName,
     'iconBase64': iconBase64,
+    if (actions != null) 'actions': actions!.map((a) => a.toMap()).toList(),
     'deepLinkUri': deepLinkUri,
   };
+}
+
+/// A button on a widget that runs the app's interactivity callback.
+///
+/// Pressing it does not open the app. On Android the callback registered with
+/// `GlanceWidget.registerInteractivityCallback` runs at once in the
+/// background; on iOS 17+ the press is queued by an App Intent and the
+/// callback runs when the app next starts. The action it receives carries
+/// [id] as `GlanceWidgetAction.actionId`.
+class GlanceButton {
+  /// Creates a button identified by [id] and showing [label].
+  const GlanceButton({required this.id, required this.label, this.iconName})
+    : assert(id.length > 0, 'id cannot be empty');
+
+  /// Rebuilds a button from a map [toMap] produced.
+  factory GlanceButton.fromReader(MapReader reader) => GlanceButton(
+    id: reader.requireString('id'),
+    label: reader.requireString('label'),
+    iconName: reader.optionalString('iconName'),
+  );
+
+  /// The most buttons one widget shows; there is no room for more.
+  static const int maxPerWidget = 3;
+
+  /// What the callback receives as `actionId`.
+  final String id;
+
+  /// The text on the button.
+  final String label;
+
+  /// An optional SF Symbol name (iOS) shown before the label.
+  final String? iconName;
+
+  /// Serialises this button for the platform channel.
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'label': label,
+    if (iconName != null) 'iconName': iconName,
+  };
+
+  /// Throws unless every button has an id, the ids are unique, and there are
+  /// no more than [maxPerWidget].
+  static void validateAll(List<GlanceButton>? actions) {
+    if (actions == null) return;
+    if (actions.length > maxPerWidget) {
+      throw GlanceWidgetValidationException(
+        'a widget shows at most $maxPerWidget buttons',
+        field: 'actions',
+        invalidValue: actions.length,
+      );
+    }
+    final seen = <String>{};
+    for (final action in actions) {
+      WidgetData.checkNotEmpty(action.id, 'actions.id');
+      if (!seen.add(action.id)) {
+        throw GlanceWidgetValidationException(
+          'button id "${action.id}" is used twice',
+          field: 'actions.id',
+          invalidValue: action.id,
+        );
+      }
+    }
+  }
+
+  static List<GlanceButton>? _read(MapReader reader) {
+    if (reader['actions'] == null) return null;
+    return reader.readers('actions').map(GlanceButton.fromReader).toList();
+  }
 }
 
 /// Progress type enum for Progress Widget.
@@ -191,6 +266,7 @@ class ProgressWidgetData extends WidgetData {
     this.progressType = ProgressType.circular,
     this.progressColor,
     this.trackColor,
+    this.actions,
     super.deepLinkUri,
   }) : assert(title.length > 0, 'title cannot be empty'),
        assert(
@@ -206,6 +282,7 @@ class ProgressWidgetData extends WidgetData {
     progressType: reader.enumByName('progressType', ProgressType.values),
     progressColor: reader.color('progressColor'),
     trackColor: reader.color('trackColor'),
+    actions: GlanceButton._read(reader),
     deepLinkUri: reader.optionalString('deepLinkUri'),
   );
 
@@ -227,6 +304,9 @@ class ProgressWidgetData extends WidgetData {
   /// Optional background color for the progress track.
   final Color? trackColor;
 
+  /// Buttons shown under the progress, at most [GlanceButton.maxPerWidget].
+  final List<GlanceButton>? actions;
+
   @override
   void validate() {
     WidgetData.checkNotEmpty(title, 'title');
@@ -237,6 +317,7 @@ class ProgressWidgetData extends WidgetData {
         invalidValue: progress,
       );
     }
+    GlanceButton.validateAll(actions);
   }
 
   @override
@@ -250,6 +331,7 @@ class ProgressWidgetData extends WidgetData {
     'progressType': progressType.name,
     'progressColor': progressColor?.toARGB32(),
     'trackColor': trackColor?.toARGB32(),
+    if (actions != null) 'actions': actions!.map((a) => a.toMap()).toList(),
     'deepLinkUri': deepLinkUri,
   };
 }

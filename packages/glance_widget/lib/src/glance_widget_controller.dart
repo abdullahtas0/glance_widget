@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:glance_widget/src/glance_config.dart';
+import 'package:glance_widget/src/platform_guard.dart';
 import 'package:glance_widget_platform_interface/glance_widget_platform_interface.dart';
 
 /// Generic controller for managing a single Glance widget instance.
@@ -49,7 +49,7 @@ class GlanceWidgetController<T extends WidgetData> {
   /// screen widgets this is a no-op.
   Future<void> update(T data) async {
     _assertNotDisposed();
-    return PlatformGuard.guardVoid(() => _dispatchUpdate(data));
+    return GlancePlatformGuard.guardVoid(() => _dispatchUpdate(data));
   }
 
   /// Stream of action events for this specific widget.
@@ -59,7 +59,7 @@ class GlanceWidgetController<T extends WidgetData> {
   Stream<GlanceWidgetAction> get onAction {
     _assertNotDisposed();
     _subscription ??=
-        PlatformGuard.guardStream(
+        GlancePlatformGuard.guardStream(
               () => GlanceWidgetPlatform.instance.onWidgetAction,
             )
             .where((action) => action.widgetId == widgetId)
@@ -71,7 +71,7 @@ class GlanceWidgetController<T extends WidgetData> {
   Future<void> setTheme(GlanceTheme newTheme) async {
     _assertNotDisposed();
     theme = newTheme;
-    return PlatformGuard.guardVoid(
+    return GlancePlatformGuard.guardVoid(
       () => GlanceWidgetPlatform.instance.setGlobalTheme(newTheme),
     );
   }

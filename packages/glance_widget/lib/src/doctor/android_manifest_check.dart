@@ -2,11 +2,11 @@ import 'package:glance_widget/src/doctor/doctor_finding.dart';
 
 /// Reads an `AndroidManifest.xml` and reports what will stop a widget working.
 ///
-/// Every mistake this looks for fails quietly. A receiver without
-/// `android:exported` fails the build with a manifest merger error that never
-/// says "widget"; one with `exported="false"` installs and never reaches the
-/// picker; one without an `APPWIDGET_UPDATE` filter can be placed and then
-/// never updates. None of them throws, and none appears in a log.
+/// Since 2.1 the receivers live in the plugin's manifest, so an app with none
+/// is set up correctly. An app that still declares them (the 2.0 setup) merges
+/// with the plugin's declaration; what can still go wrong is the app's copy
+/// overriding it badly -- `exported="false"`, or a provider file that exists
+/// nowhere. Both fail quietly: the widget never reaches the picker.
 ///
 /// This scans text rather than parsing XML, so the package does not have to
 /// drag an XML parser into every app that depends on it. The trade is that it
@@ -26,17 +26,27 @@ List<DoctorFinding> checkAndroidManifest({
   if (receivers.isEmpty) {
     return const [
       DoctorFinding(
-        severity: DoctorSeverity.error,
-        title: 'No widget receiver is declared in AndroidManifest.xml',
+        severity: DoctorSeverity.info,
+        title: 'Widget receivers come from glance_widget_android',
         detail:
-            "Nothing will appear in the launcher's widget picker. Each template "
-            'needs a <receiver> for its ...templates.<Name>WidgetReceiver class. '
-            'See the Android Setup section of the README.',
+            "Since 2.1 every template is declared in the plugin's own manifest "
+            'and merged into the app, so AndroidManifest.xml needs no '
+            'receivers. To hide a template from the picker, set its '
+            'glance_enable_<template> bool to false in res/values.',
       ),
     ];
   }
 
-  final findings = <DoctorFinding>[];
+  final findings = <DoctorFinding>[
+    const DoctorFinding(
+      severity: DoctorSeverity.info,
+      title: 'AndroidManifest.xml still declares widget receivers',
+      detail:
+          'The plugin declares them itself since 2.1 and the two merge, so '
+          'this works. The <receiver> entries can be removed; keep your own '
+          "res/xml/..._widget_info.xml only to override the plugin's.",
+    ),
+  ];
   final referenced = <String>{};
 
   for (final receiver in receivers) {
@@ -45,17 +55,12 @@ List<DoctorFinding> checkAndroidManifest({
     if (resource != null) referenced.add(resource);
   }
 
-  // A receiver that lost its meta-data leaves its widget info file looking
-  // orphaned. Reporting both makes the reader chase the wrong one, so the
-  // symptom stays quiet while the cause is on screen.
-  final someReceiverHasNoProvider = receivers.any(
-    (r) => r.providerResource == null,
-  );
-
+  // A file named like one the plugin ships overrides the plugin's copy, so it
+  // is in use even when no receiver here names it.
   for (final unused
-      in someReceiverHasNoProvider
-          ? const <String>[]
-          : widgetInfoResources.difference(referenced)) {
+      in widgetInfoResources
+          .difference(referenced)
+          .difference(pluginWidgetInfoResources)) {
     findings.add(
       DoctorFinding(
         severity: DoctorSeverity.warning,
@@ -71,6 +76,24 @@ List<DoctorFinding> checkAndroidManifest({
   return findings;
 }
 
+/// The widget info files glance_widget_android ships, without `.xml`.
+///
+/// An app's receiver may point at any of these without having its own copy.
+const Set<String> pluginWidgetInfoResources = {
+  'simple_widget_info',
+  'progress_widget_info',
+  'list_widget_info',
+  'calendar_widget_info',
+  'image_widget_info',
+  'chart_widget_info',
+  'gauge_widget_info',
+};
+
+/// What is still wrong with a receiver the app declares itself.
+///
+/// The plugin's declaration supplies `exported`, the update filter and the
+/// provider meta-data, and the merger adds whatever the app's copy leaves out.
+/// What it cannot fix is the app's copy saying something different.
 List<DoctorFinding> _checkReceiver(
   _Receiver receiver,
   Set<String> widgetInfoResources,
@@ -78,57 +101,31 @@ List<DoctorFinding> _checkReceiver(
   final findings = <DoctorFinding>[];
   final name = receiver.simpleName;
 
-  if (receiver.exported != true) {
+  if (receiver.exported == false) {
     findings.add(
       DoctorFinding(
         severity: DoctorSeverity.error,
-        title: receiver.exported == null
-            ? '$name has no android:exported'
-            : '$name has android:exported="false"',
-        detail: receiver.exported == null
-            ? 'A component with an <intent-filter> must set android:exported '
-                  'explicitly from targetSdk 31. The build fails with a manifest '
-                  'merger error that does not mention widgets. Set it to true.'
-            : 'The launcher cannot see a receiver it is not allowed to start, so '
-                  'the widget never reaches the picker. Set it to true.',
-      ),
-    );
-  }
-
-  if (!receiver.hasUpdateFilter) {
-    findings.add(
-      DoctorFinding(
-        severity: DoctorSeverity.error,
-        title: '$name has no APPWIDGET_UPDATE intent filter',
+        title: '$name has android:exported="false"',
         detail:
-            'The widget can be placed and will then never update, which reads '
-            'as the plugin being broken. Add <action android:name='
-            '"android.appwidget.action.APPWIDGET_UPDATE" /> inside an '
-            '<intent-filter>.',
+            "The app's attribute wins over the plugin's, and the launcher "
+            'cannot see a receiver it is not allowed to start, so the widget '
+            'never reaches the picker. Set it to true or remove the receiver.',
       ),
     );
   }
 
   final resource = receiver.providerResource;
-  if (resource == null) {
-    findings.add(
-      DoctorFinding(
-        severity: DoctorSeverity.error,
-        title: '$name declares no android.appwidget.provider meta-data',
-        detail:
-            'Android has no size, preview or resize rules for the widget and '
-            'will not offer it. Add the <meta-data> pointing at your '
-            'res/xml/..._widget_info.xml.',
-      ),
-    );
-  } else if (!widgetInfoResources.contains(resource)) {
+  if (resource != null &&
+      !widgetInfoResources.contains(resource) &&
+      !pluginWidgetInfoResources.contains(resource)) {
     findings.add(
       DoctorFinding(
         severity: DoctorSeverity.error,
         title: '$name points at @xml/$resource, which does not exist',
         detail:
-            'Create android/app/src/main/res/xml/$resource.xml. The build may '
-            'succeed and the widget will be missing from the picker.',
+            'Create android/app/src/main/res/xml/$resource.xml, or drop the '
+            "meta-data to use the plugin's. The build may succeed and the "
+            'widget will be missing from the picker.',
       ),
     );
   }
@@ -188,9 +185,6 @@ class _Receiver {
     if (match == null) return null;
     return match.group(1) == 'true';
   }
-
-  bool get hasUpdateFilter =>
-      body.contains('android.appwidget.action.APPWIDGET_UPDATE');
 
   String? get providerResource {
     if (!body.contains('android.appwidget.provider')) return null;

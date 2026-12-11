@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.test.core.app.ApplicationProvider
 import androidx.glance.testing.unit.hasText
 import dev.glance.widget.android.GlanceWidgetManager
 import org.junit.Test
@@ -44,6 +45,7 @@ class ProgressWidgetLayoutTest {
 
     @Test
     fun `the percentage survives the smallest slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { ProgressWidgetContent(prefs("circular")) }
         onNode(hasText("42%")).assertExists()
@@ -51,6 +53,7 @@ class ProgressWidgetLayoutTest {
 
     @Test
     fun `the smallest slot shows the percentage alone`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { ProgressWidgetContent(prefs("circular")) }
 
@@ -63,6 +66,7 @@ class ProgressWidgetLayoutTest {
     @Test
     fun `the percentage survives the slot the manifest allows`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             // 110dp is minResizeHeight in progress_widget_info.xml -- the
             // smallest slot a launcher can hand this template today.
             setAppWidgetSize(DpSize(110.dp, 110.dp))
@@ -74,6 +78,7 @@ class ProgressWidgetLayoutTest {
 
     @Test
     fun `a tall slot shows everything`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { ProgressWidgetContent(prefs("circular")) }
 
@@ -85,6 +90,7 @@ class ProgressWidgetLayoutTest {
     @Test
     fun `the linear bar keeps its title once there is room`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             setAppWidgetSize(DpSize(180.dp, 110.dp))
             provideComposable { ProgressWidgetContent(prefs("linear")) }
             onNode(hasText("Downloading")).assertExists()
@@ -93,6 +99,7 @@ class ProgressWidgetLayoutTest {
     @Test
     fun `the linear bar drops its title at the smallest slot`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             // The bar is the widget. A title with no bar under it reports
             // nothing at all, so the title is what goes.
             setAppWidgetSize(DpSize(110.dp, 40.dp))
@@ -103,6 +110,7 @@ class ProgressWidgetLayoutTest {
     @Test
     fun `a widget with no subtitle is not broken by the expanded layout`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             setAppWidgetSize(DpSize(250.dp, 250.dp))
             provideComposable {
                 ProgressWidgetContent(
@@ -118,6 +126,7 @@ class ProgressWidgetLayoutTest {
 
     @Test
     fun `a zero-height slot still renders`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         // LocalSize has been seen reporting zero during the first composition
         // after a resize. Compact fits everywhere, so it is the safe answer.
         setAppWidgetSize(DpSize(0.dp, 0.dp))

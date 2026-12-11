@@ -1,8 +1,10 @@
 # glance_widget
 
-Home screen widgets for Flutter, on **Android** (Jetpack Glance) and **iOS**
-(WidgetKit). Seven typed templates, interactive checkboxes, Live Activities,
-and a widget you can read back.
+Home screen and lock screen widgets, and Live Activities, for Flutter: seven
+ready-made templates on **Android** (Jetpack Glance) and **iOS** (WidgetKit),
+filled from typed Dart. Zero setup on Android, one command on iOS
+(`dart run glance_widget:setup`), and buttons that run Dart with the app
+closed.
 
 **The package documentation lives in
 [`packages/glance_widget/README.md`](packages/glance_widget/README.md)** —
@@ -56,12 +58,14 @@ which is why that check runs before a simulator is booted.
 packages/                  the four published packages
   glance_widget/example/   the demo app, and the host for the native test suites
 tool/verify.sh             every gate, in the order CI runs them
-docs/task_plan.md          the phases of the v2 work
 ```
 
 The iOS widget templates live in
 [`packages/glance_widget_ios/example/ios/GlanceWidgets/`](packages/glance_widget_ios/example/ios/GlanceWidgets)
-and are compiled by a real app-extension target in the example, not
+and are mirrored into `packages/glance_widget/lib/templates/ios/`, which is
+what `dart run glance_widget:setup` copies; `tool/sync_ios_templates.sh` keeps
+the two in step and a test fails when they drift. They are compiled by a real
+app-extension target in the example, not
 type-checked as loose files — so a template that stops building fails the
 build rather than shipping broken.
 

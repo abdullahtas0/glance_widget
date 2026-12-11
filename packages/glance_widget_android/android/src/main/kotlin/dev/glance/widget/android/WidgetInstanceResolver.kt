@@ -28,7 +28,16 @@ object WidgetInstanceResolver {
         data class NoTarget(val reason: String) : Resolution<Nothing>
     }
 
-    fun <T> resolve(instances: List<Instance<T>>, widgetId: String): Resolution<T> {
+    /**
+     * @param liveIds the ids the app currently keeps data for under this
+     * template. An instance showing one of them belongs to that id and is
+     * never re-keyed to another.
+     */
+    fun <T> resolve(
+        instances: List<Instance<T>>,
+        widgetId: String,
+        liveIds: Set<String> = emptySet()
+    ): Resolution<T> {
         if (instances.isEmpty()) {
             return Resolution.NoTarget("no instance of this template is placed on the home screen")
         }
@@ -60,8 +69,17 @@ object WidgetInstanceResolver {
 
         // With a single instance there is nothing to disambiguate, so re-key it
         // rather than leave the only widget of an app that renamed its id
-        // permanently unreachable.
+        // permanently unreachable -- but only when the id it shows is no
+        // longer one the app uses. An app that updates both `btc` and `eth`
+        // with one widget placed used to flip that widget between the two on
+        // every update.
         if (instances.size == 1) {
+            val current = instances.single().widgetId
+            if (current != null && current in liveIds) {
+                return Resolution.NoTarget(
+                    "the only placed widget shows '$current', which this app still updates"
+                )
+            }
             return Resolution.Targets(listOf(instances.single().handle), adopted = true)
         }
 
@@ -70,5 +88,24 @@ object WidgetInstanceResolver {
         return Resolution.NoTarget(
             "no widget carries the id '$widgetId'; placed ids are: $known"
         )
+    }
+
+    /**
+     * The id a just-placed, still blank instance should show.
+     *
+     * An update that arrives before any widget is placed is kept as a record
+     * rather than refused, so that the widget is not empty when the user adds
+     * it. This picks which record: the newest one whose id no placed instance
+     * shows yet.
+     *
+     * @param records the ids recorded for this template, with when each was
+     * last written.
+     */
+    fun <T> pendingIdFor(instances: List<Instance<T>>, records: Map<String, Long>): String? {
+        val shown = instances.mapNotNull { it.widgetId }.toSet()
+        return records.entries
+            .filter { it.key !in shown }
+            .maxByOrNull { it.value }
+            ?.key
     }
 }

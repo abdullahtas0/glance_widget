@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:glance_widget/glance_widget.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Drives one Live Activity through its whole life, because that is the part
 /// of the API that cannot be judged from a screenshot: an activity started,

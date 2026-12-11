@@ -2,6 +2,9 @@
 
 This guide explains how to add the Glance Widgets extension to your Flutter iOS app.
 
+**`dart run glance_widget:setup` does every step below for you.** This guide is
+for doing it by hand, and for understanding what the command changed.
+
 ## Prerequisites
 
 - Xcode 15.0 or higher
@@ -84,6 +87,7 @@ GlanceWidgets/
 ├── GlanceFamily.swift       # Widget family classification (shared)
 ├── AccessoryViews.swift     # Lock screen building blocks (shared)
 ├── GlanceInteractive.swift  # App Intents for in-place taps (shared)
+├── GlanceIntents.swift      # Widget buttons: GlanceActionIntent + GlanceIntentState (shared)
 ├── GlanceLiveActivityWidget.swift  # Live Activity (optional, iOS 16.2+)
 ├── Info.plist               # Extension info
 └── GlanceWidgets.entitlements
@@ -138,23 +142,12 @@ change one and nothing fails to compile -- the activity simply never appears.
 Everything above the `// MARK: - Presentation` line is that contract. Below it
 is yours to restyle.
 
-## Step 5: Configure URL Scheme
+## Step 5: No URL scheme
 
-Add to your `ios/Runner/Info.plist`:
-
-```xml
-<key>CFBundleURLTypes</key>
-<array>
-    <dict>
-        <key>CFBundleURLSchemes</key>
-        <array>
-            <string>glancewidget</string>
-        </array>
-        <key>CFBundleURLName</key>
-        <string>com.yourcompany.yourapp.widget.action</string>
-    </dict>
-</array>
-```
+Earlier versions asked for a `glancewidget` entry in `CFBundleURLTypes`. It is
+not needed: a widget's tap URL always opens the app that contains it. Remove
+the entry if you added it; a registered scheme lets any other app send yours
+fake widget taps.
 
 ## Step 6: Build and Test
 

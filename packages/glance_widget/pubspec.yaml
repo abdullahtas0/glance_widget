@@ -1,17 +1,25 @@
 name: glance_widget
-description: Create instant-updating home screen widgets for Android (Jetpack Glance) and iOS (WidgetKit). Supports Simple, Progress, List, Image, Chart, Calendar, and Gauge widget templates.
-version: 2.0.0
+description: Home screen & lock screen widgets and Live Activities (Dynamic Island) for Flutter — ready-made templates, Jetpack Glance + WidgetKit, one-command setup.
+version: 2.1.0
 homepage: https://github.com/abdullahtas0/glance_widget
 repository: https://github.com/abdullahtas0/glance_widget/tree/master/packages/glance_widget
 issue_tracker: https://github.com/abdullahtas0/glance_widget/issues
 documentation: https://github.com/abdullahtas0/glance_widget/tree/master/packages/glance_widget#readme
 
 topics:
-  - widget
-  - android
-  - ios
-  - glance
+  - home-widget
   - widgetkit
+  - live-activities
+  - dynamic-island
+  - jetpack-glance
+
+screenshots:
+  - description: List, Image and Chart widgets
+    path: screenshots/list_image_chart.jpeg
+  - description: Gauge, Image and Progress widgets
+    path: screenshots/gauge_image_progress.jpeg
+  - description: Progress and Bitcoin price widgets
+    path: screenshots/progress_bitcoin.jpeg
 
 environment:
   sdk: ^3.8.0
@@ -22,9 +30,9 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  glance_widget_platform_interface: ^2.0.0
-  glance_widget_android: ^2.0.0
-  glance_widget_ios: ^2.0.0
+  glance_widget_platform_interface: ^2.1.0
+  glance_widget_android: ^2.1.0
+  glance_widget_ios: ^2.1.0
   logging: ^1.3.0
 
 dev_dependencies:

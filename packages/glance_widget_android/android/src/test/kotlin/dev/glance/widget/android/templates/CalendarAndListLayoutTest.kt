@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.test.core.app.ApplicationProvider
 import androidx.glance.testing.unit.hasText
 import dev.glance.widget.android.GlanceWidgetManager
 import org.junit.Test
@@ -52,6 +53,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `calendar keeps its events at the smallest slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 40.dp))
         provideComposable { CalendarWidgetContent(calendarPrefs) }
 
@@ -64,6 +66,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `calendar shows its header once there is room`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 110.dp))
         provideComposable { CalendarWidgetContent(calendarPrefs) }
 
@@ -76,6 +79,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `calendar shows everything in a tall slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { CalendarWidgetContent(calendarPrefs) }
 
@@ -86,6 +90,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `calendar renders at a zero-height slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(0.dp, 0.dp))
         provideComposable { CalendarWidgetContent(calendarPrefs) }
         onNode(hasText("Standup")).assertExists()
@@ -95,6 +100,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `list keeps its items at the smallest slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 40.dp))
         provideComposable { ListWidgetContent(listPrefs) }
 
@@ -105,6 +111,7 @@ class CalendarAndListLayoutTest {
     @Test
     fun `list drops per-item detail before it drops an item`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             // A second line per item halves how many items fit, which costs the
             // reader half the list to gain a detail about the half that is left.
             setAppWidgetSize(DpSize(250.dp, 110.dp))
@@ -117,6 +124,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `list shows everything in a tall slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { ListWidgetContent(listPrefs) }
 
@@ -127,6 +135,7 @@ class CalendarAndListLayoutTest {
 
     @Test
     fun `an empty list still says so at every size`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 40.dp))
         provideComposable {
             ListWidgetContent(

@@ -577,6 +577,27 @@ void main() {
 
         final args = log[0].payload;
         expect(args['widgetId'], 'test_widget');
+        expect(args.containsKey('appWidgetId'), isFalse);
+      });
+
+      test('carries the appWidgetId of the placed widget', () async {
+        await platform.completeWidgetConfiguration(
+          'test_widget',
+          appWidgetId: 42,
+        );
+
+        expect(log[0].payload['appWidgetId'], 42);
+      });
+
+      test('a configure action exposes its appWidgetId', () {
+        final action = GlanceWidgetAction.fromMap(<String, dynamic>{
+          'widgetId': '',
+          'type': 'configure',
+          'payload': <Object?, Object?>{'appWidgetId': 42},
+        });
+
+        expect(action.type, GlanceActionType.configure);
+        expect(action.appWidgetId, 42);
       });
 
       test('throws when the platform refuses', () async {

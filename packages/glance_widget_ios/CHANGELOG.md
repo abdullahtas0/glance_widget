@@ -1,3 +1,32 @@
+## 2.1.0
+
+**Added:** widget buttons. `GlanceActionIntent` (in the templates) runs inside
+the extension without opening the app, applies what it can to the stored data,
+and queues the press; the plugin delivers the queue to the interactivity
+callback and `onAction` when the app runs.
+
+**Added:** Live Activities with `pushType: .token`, push-to-start tokens (iOS
+17.2+), state updates on an event channel, stale date, relevance score, alert
+configuration and `endAll`.
+
+**Added:** `getInstalledWidgets` (from `WidgetCenter`) and
+`getInitialLaunchAction`. `requestPinWidget` answers `false`: iOS has no API
+for it.
+
+**Fixed:** widget taps are delivered under the UIScene lifecycle as well as
+the app delegate, and widget ids survive the URL round trip unchanged.
+
+**Fixed:** the widget push handler is registered on iOS 26, so a push token is
+issued.
+
+**Fixed:** methods this platform does not implement answer a typed error or a
+neutral value instead of `notImplemented`.
+
+**Changed:** the templates are also shipped inside `glance_widget` for
+`dart run glance_widget:setup`. No URL scheme is needed any more.
+
+**Build:** registers its Dart class through `dartPluginClass: GlanceWidgetIos`.
+
 ## 2.0.1
 
 **Added:** an `example/README.md` next to the Swift templates that were

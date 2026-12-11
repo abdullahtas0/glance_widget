@@ -5,9 +5,11 @@
     android:targetCellWidth="3"
     android:targetCellHeight="2"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="110dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard"
-    android:description="@string/chart_widget_description"
-    android:previewLayout="@layout/chart_widget_preview"
-    android:updatePeriodMillis="0" />
+    android:description="@string/simple_widget_description"
+    android:previewLayout="@layout/simple_widget_preview"
+    android:updatePeriodMillis="0"
+    android:configure="dev.glance.widget.android.GlanceConfigureActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

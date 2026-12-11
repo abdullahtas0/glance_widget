@@ -26,6 +26,54 @@ enum AppConfig {
     }()
 }
 
+// MARK: - Widget Action URLs
+
+/// Builds the `glancewidget://action?...` URL a tap opens the app with.
+///
+/// Built from `URLComponents` rather than string interpolation: an id such as
+/// `"a&b"` or `"x y"` used to produce a URL that was either cut in two at the
+/// `&` or not a URL at all. The plugin reads the parameters back by name.
+///
+/// The scheme does not need to be registered in the app's Info.plist:
+/// `widgetURL` and `Link` in a widget always open the containing app.
+enum GlanceWidgetActionLink {
+    static func url(widgetId: String, type: String, extra: [String: String] = [:]) -> URL? {
+        var components = URLComponents()
+        components.scheme = "glancewidget"
+        components.host = "action"
+        // Encoded by hand: `queryItems` leaves `&`, `=` and `+` alone because
+        // they are legal in a query, and an id containing them would then be
+        // read back as several parameters.
+        let pairs = [("widgetId", widgetId), ("type", type)]
+            + extra.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+        components.percentEncodedQueryItems = pairs.compactMap { name, value in
+            guard let encoded = value.addingPercentEncoding(withAllowedCharacters: valueAllowed) else {
+                return nil
+            }
+            return URLQueryItem(name: name, value: encoded)
+        }
+        return components.url
+    }
+
+    private static let valueAllowed: CharacterSet = {
+        var set = CharacterSet.urlQueryAllowed
+        set.remove(charactersIn: "&=+?#")
+        return set
+    }()
+
+    /// Opens the app without reporting an action. Used only where a view
+    /// needs a non-optional URL and `url(widgetId:type:extra:)` had none.
+    static let fallback: URL = URL(string: "glancewidget://action") ?? URL(fileURLWithPath: "/")
+
+    /// The user's own deep link when one was set, else a `tap` action.
+    static func tap(widgetId: String, deepLinkUri: String?) -> URL? {
+        if let deepLink = deepLinkUri, let url = URL(string: deepLink) {
+            return url
+        }
+        return url(widgetId: widgetId, type: "tap")
+    }
+}
+
 // MARK: - Simple Widget Data
 
 struct SimpleWidgetData: Codable {
@@ -39,6 +87,8 @@ struct SimpleWidgetData: Codable {
     let deepLinkUri: String?
     let timestamp: Double
     let theme: WidgetThemeData?
+    /// Buttons that run the app's interactivity callback. See `GlanceIntents.swift`.
+    var actions: [GlanceButtonData]? = nil
 
     static var placeholder: SimpleWidgetData {
         SimpleWidgetData(
@@ -56,6 +106,16 @@ struct SimpleWidgetData: Codable {
     }
 }
 
+// MARK: - Buttons
+
+/// A button `GlanceButton` describes in Dart: `id` comes back as the action's
+/// `actionId`, `label` is what the button says.
+struct GlanceButtonData: Codable, Equatable {
+    let id: String
+    let label: String
+    let iconName: String?
+}
+
 // MARK: - Progress Widget Data
 
 struct ProgressWidgetData: Codable {
@@ -69,6 +129,8 @@ struct ProgressWidgetData: Codable {
     let deepLinkUri: String?
     let timestamp: Double
     let theme: WidgetThemeData?
+    /// Buttons that run the app's interactivity callback. See `GlanceIntents.swift`.
+    var actions: [GlanceButtonData]? = nil
 
     static var placeholder: ProgressWidgetData {
         ProgressWidgetData(

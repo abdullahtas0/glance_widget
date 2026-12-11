@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.test.core.app.ApplicationProvider
 import androidx.glance.testing.unit.hasText
 import dev.glance.widget.android.GlanceWidgetManager
 import org.junit.Test
@@ -37,6 +38,7 @@ class SimpleWidgetLayoutTest {
 
     @Test
     fun `the value survives the smallest slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { SimpleWidgetContent(prefs) }
         onNode(hasText("64120")).assertExists()
@@ -44,6 +46,7 @@ class SimpleWidgetLayoutTest {
 
     @Test
     fun `the value survives the default slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 110.dp))
         provideComposable { SimpleWidgetContent(prefs) }
         onNode(hasText("64120")).assertExists()
@@ -51,6 +54,7 @@ class SimpleWidgetLayoutTest {
 
     @Test
     fun `the value survives a tall slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { SimpleWidgetContent(prefs) }
         onNode(hasText("64120")).assertExists()
@@ -58,6 +62,7 @@ class SimpleWidgetLayoutTest {
 
     @Test
     fun `the smallest slot shows the value alone`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { SimpleWidgetContent(prefs) }
 
@@ -70,6 +75,7 @@ class SimpleWidgetLayoutTest {
 
     @Test
     fun `the default slot shows the title and the value`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 110.dp))
         provideComposable { SimpleWidgetContent(prefs) }
 
@@ -79,6 +85,7 @@ class SimpleWidgetLayoutTest {
 
     @Test
     fun `a tall slot shows everything`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { SimpleWidgetContent(prefs) }
 
@@ -90,6 +97,7 @@ class SimpleWidgetLayoutTest {
     @Test
     fun `a widget with no subtitle is not broken by the expanded layout`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             setAppWidgetSize(DpSize(250.dp, 250.dp))
             provideComposable {
                 SimpleWidgetContent(

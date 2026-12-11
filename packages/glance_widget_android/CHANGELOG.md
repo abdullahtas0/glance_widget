@@ -1,3 +1,44 @@
+## 2.1.0
+
+**Changed:** the plugin's manifest declares the seven widget receivers, their
+widget info XML, preview layouts and picker descriptions, so apps declare
+nothing. Each can be hidden with a `glance_enable_*` bool resource.
+`glance-appwidget` is now an `api` dependency so an app's release lint can
+resolve the receivers.
+
+**Changed:** a widget tap opens the app. Deep links stay inside the app's
+package and fall back to the launch activity when nothing answers them.
+
+**Changed:** an update for an id with no placed widget succeeds and stores the
+record; a single placed widget no longer re-keys between ids.
+
+**Added:** `GlanceButton` actions on the Simple and Progress templates, run by
+a headless Flutter engine that calls the registered interactivity callback,
+even when the app process is dead.
+
+**Added:** `GlanceConfigureActivity`, declared for every template
+(`reconfigurable|configuration_optional`), and `completeWidgetConfiguration`
+binding an `appWidgetId` to a widget id. `glance_configure_on_place` opts in to
+opening the app when a widget is placed on Android 11 and below.
+
+**Added:** `requestPinWidget`, `getInstalledWidgets` and
+`getInitialLaunchAction`.
+
+**Added:** generated previews (API 35+) for Simple, Progress and List,
+published at most once a day.
+
+**Added:** background updates for List widgets; responses that can never parse
+are reported as failures instead of retried.
+
+**Fixed:** a second engine detaching no longer tears down the first one's
+action stream and state.
+
+**Fixed:** methods this platform does not implement answer a typed error or a
+neutral value instead of `notImplemented`.
+
+**Build:** built and tested with Flutter 3.50 and AGP 9.5; registers its Dart
+class through `dartPluginClass: GlanceWidgetAndroid`.
+
 ## 2.0.1
 
 **Added:** an `example/`. This package is endorsed, so an app never calls it

@@ -150,6 +150,12 @@ struct SimpleWidgetEntryView: View {
                             .foregroundColor(subtitleColor)
                             .lineLimit(1)
                     }
+
+                    // Buttons (optional). Each runs `GlanceActionIntent` in
+                    // place; the app is not opened.
+                    if let buttons = entry.data.actions, !buttons.isEmpty {
+                        GlanceButtonRow(widgetId: entry.data.widgetId, buttons: buttons, theme: theme)
+                    }
                 }
                 .padding(dynamicPadding(for: size))
             }
@@ -197,10 +203,7 @@ struct SimpleWidgetEntryView: View {
     }
 
     private var widgetURL: URL? {
-        if let deepLink = entry.data.deepLinkUri, let url = URL(string: deepLink) {
-            return url
-        }
-        return URL(string: "glancewidget://action?widgetId=\(entry.data.widgetId)&type=tap")
+        GlanceWidgetActionLink.tap(widgetId: entry.data.widgetId, deepLinkUri: entry.data.deepLinkUri)
     }
 
     // MARK: - Dynamic Sizing
@@ -285,6 +288,7 @@ struct SimpleWidget: Widget {
         .configurationDisplayName("Simple Widget")
         .description("Display a value with title and optional subtitle. Perfect for prices, stats, or metrics.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

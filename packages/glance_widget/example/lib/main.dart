@@ -5,11 +5,11 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:glance_widget/glance_widget.dart';
-
+import 'package:glance_widget_example/counter_widget.dart';
 import 'package:glance_widget_example/live_activity_page.dart';
 import 'package:glance_widget_example/preview_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const MyApp());
@@ -165,6 +165,19 @@ class _HomePageState extends State<HomePage>
   }
 
   void _setupWidgetActions() {
+    // A tap that started the app went by before this listener existed.
+    GlanceWidget.initialLaunchAction().then((action) {
+      if (action != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Opened from ${action.widgetId}: ${action.type.name}',
+            ),
+            backgroundColor: const Color(0xFF2A2A3E),
+          ),
+        );
+      }
+    });
     _actionSubscription = GlanceWidget.onAction.listen((action) {
       if (!mounted) return;
 
@@ -189,28 +202,36 @@ class _HomePageState extends State<HomePage>
 
       // Handle widget configuration requests
       if (action.type == GlanceActionType.configure) {
-        _showConfigDialog(action.widgetId);
+        _showConfigDialog(action);
       }
     });
   }
 
-  void _showConfigDialog(String widgetId) {
+  /// Lets the user pick which of the demo's widgets a placed widget shows.
+  void _showConfigDialog(GlanceWidgetAction action) {
+    const choices = {
+      'crypto_btc': 'Bitcoin price',
+      'download_demo': 'Download progress',
+      'todo_demo': 'Todo list',
+      counterWidgetId: 'Interactive counter',
+    };
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => SimpleDialog(
         backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Configure Widget'),
-        content: Text(
-          'Widget "$widgetId" needs configuration.\nSelect what data to display.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              GlanceWidget.completeWidgetConfiguration(widgetId);
-            },
-            child: const Text('Done'),
-          ),
+        title: const Text('What should this widget show?'),
+        children: [
+          for (final entry in choices.entries)
+            SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(ctx);
+                GlanceWidget.completeWidgetConfiguration(
+                  entry.key,
+                  appWidgetId: action.appWidgetId,
+                );
+              },
+              child: Text(entry.value),
+            ),
         ],
       ),
     );
@@ -263,6 +284,18 @@ class _HomePageState extends State<HomePage>
       _realtimeTimer?.cancel();
       _realtimeTimer = null;
       _cryptoController?.flush();
+    }
+  }
+
+  /// Runs [action] and reports a failure instead of letting it vanish.
+  Future<void> _run(String label, Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label failed: $e')));
     }
   }
 
@@ -658,6 +691,14 @@ class _HomePageState extends State<HomePage>
           ),
           const SizedBox(height: 16),
           _buildSection(
+            title: 'Interactive Counter',
+            subtitle: 'Buttons that run Dart, even with the app closed',
+            icon: Icons.touch_app,
+            color: Colors.teal,
+            child: _buildCounterDemo(),
+          ),
+          const SizedBox(height: 16),
+          _buildSection(
             title: 'Progress Widget',
             subtitle: 'Downloads, goals, tasks',
             icon: Icons.downloading,
@@ -850,6 +891,39 @@ class _HomePageState extends State<HomePage>
   }
 
   // ── SIMPLE WIDGET DEMO ──
+
+  Widget _buildCounterDemo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Adds a Simple widget with -1 / +1 / Reset buttons. A press runs '
+          'onCounterAction in a background isolate on Android, and when the '
+          'app next opens on iOS.',
+          style: TextStyle(fontSize: 13, color: Colors.grey[400]),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          onPressed: () => _run('Counter widget', setUpCounterWidget),
+          icon: const Icon(Icons.add_box_outlined),
+          label: const Text('Set up counter widget'),
+        ),
+        const SizedBox(height: 8),
+        // Android only: the launcher shows its "add widget" dialog. The new
+        // widget picks up the counter, the newest Simple data sent.
+        OutlinedButton.icon(
+          onPressed: () => _run('Pin widget', () async {
+            final shown = await GlanceWidget.requestPinWidget(
+              GlanceTemplate.simple,
+            );
+            if (!shown) throw StateError('This launcher cannot pin widgets');
+          }),
+          icon: const Icon(Icons.push_pin_outlined),
+          label: const Text('Add to home screen'),
+        ),
+      ],
+    );
+  }
 
   Widget _buildSimpleWidgetDemo() {
     return Column(

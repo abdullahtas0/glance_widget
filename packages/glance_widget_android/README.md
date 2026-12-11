@@ -25,6 +25,20 @@ different one, override it in `android/gradle.properties`:
 glance.kotlinVersion=2.2.20
 ```
 
+## Setup
+
+None. The package's manifest declares the seven widget receivers, their widget
+info and their picker previews, and Gradle merges them into your app. To hide a
+template from the widget picker, override its flag in your app's resources:
+
+```xml
+<bool name="glance_enable_gauge">false</bool>
+```
+
+See the main package's
+[Android guide](https://github.com/abdullahtas0/glance_widget/blob/master/packages/glance_widget/doc/android.md)
+for pinning, reconfiguring, background buttons and Material You.
+
 ## Implementation Details
 
 This package uses:

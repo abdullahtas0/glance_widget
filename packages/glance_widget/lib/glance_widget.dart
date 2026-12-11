@@ -41,6 +41,7 @@ export 'package:glance_widget_platform_interface/glance_widget_platform_interfac
         ProgressType,
         ListWidgetData,
         GlanceListItem,
+        GlanceButton,
         ImageWidgetData,
         ImageFit,
         ChartWidgetData,
@@ -52,6 +53,7 @@ export 'package:glance_widget_platform_interface/glance_widget_platform_interfac
         GaugeType,
         GlanceTheme,
         GlanceWidgetAction,
+        GlanceInstalledWidget,
         GlanceWidgetUpdate,
         GlanceWidgetBatchFailure,
         GlanceWidgetBatchException,
@@ -59,8 +61,13 @@ export 'package:glance_widget_platform_interface/glance_widget_platform_interfac
         GlanceWidgetException,
         GlanceWidgetTimeoutException,
         GlanceWidgetValidationException,
+        LiveActivityAlert,
         LiveActivityContent,
-        LiveActivityDismissal;
+        LiveActivityDismissal,
+        LiveActivityEvent,
+        LiveActivityEventType,
+        LiveActivityOptions,
+        LiveActivityState;
 
 export 'src/controllers/calendar_widget_controller.dart';
 export 'src/controllers/chart_widget_controller.dart';
@@ -72,6 +79,8 @@ export 'src/controllers/simple_widget_controller.dart';
 export 'src/debounced_widget_controller.dart';
 export 'src/glance_background.dart';
 export 'src/glance_config.dart';
+export 'src/glance_interactivity.dart'
+    show GlanceInteractionCallback, glanceInteractivityDispatcher;
 // Core
 export 'src/glance_widget.dart';
 // Controllers

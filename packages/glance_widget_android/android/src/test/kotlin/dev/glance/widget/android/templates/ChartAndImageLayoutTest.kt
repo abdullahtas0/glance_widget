@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.test.core.app.ApplicationProvider
 import androidx.glance.testing.unit.hasText
 import dev.glance.widget.android.GlanceWidgetManager
 import org.junit.Test
@@ -42,6 +43,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `chart keeps the plot at the smallest slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { ChartWidgetContent(chartPrefs) }
         // No bitmap was supplied, so the plot area is the placeholder -- which
@@ -53,6 +55,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `chart shows its title once there is room`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(180.dp, 110.dp))
         provideComposable { ChartWidgetContent(chartPrefs) }
         onNode(hasText("Revenue")).assertExists()
@@ -63,6 +66,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `chart shows everything in a tall slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { ChartWidgetContent(chartPrefs) }
         onNode(hasText("Revenue")).assertExists()
@@ -72,6 +76,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `chart renders at a zero-height slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(0.dp, 0.dp))
         provideComposable { ChartWidgetContent(chartPrefs) }
         onNode(hasText("No chart data")).assertExists()
@@ -81,6 +86,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `image keeps the picture at the smallest slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(110.dp, 40.dp))
         provideComposable { ImageWidgetContent(imagePrefs) }
         onNode(hasText("No image")).assertExists()
@@ -91,6 +97,7 @@ class ChartAndImageLayoutTest {
     @Test
     fun `image shows title and caption once there is room`() =
         runGlanceAppWidgetUnitTest {
+            setContext(ApplicationProvider.getApplicationContext())
             setAppWidgetSize(DpSize(180.dp, 110.dp))
             provideComposable { ImageWidgetContent(imagePrefs) }
             onNode(hasText("Cover")).assertExists()
@@ -99,6 +106,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `image renders at a zero-height slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(0.dp, 0.dp))
         provideComposable { ImageWidgetContent(imagePrefs) }
         onNode(hasText("No image")).assertExists()
@@ -106,6 +114,7 @@ class ChartAndImageLayoutTest {
 
     @Test
     fun `an untitled image is not broken by any slot`() = runGlanceAppWidgetUnitTest {
+        setContext(ApplicationProvider.getApplicationContext())
         setAppWidgetSize(DpSize(250.dp, 250.dp))
         provideComposable { ImageWidgetContent(mutablePreferencesOf()) }
         onNode(hasText("No image")).assertExists()

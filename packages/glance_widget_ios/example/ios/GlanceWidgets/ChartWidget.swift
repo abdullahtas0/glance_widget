@@ -375,10 +375,7 @@ struct ChartWidgetEntryView: View {
     // MARK: - Computed Properties
 
     private var widgetURL: URL? {
-        if let deepLink = entry.data.deepLinkUri, let url = URL(string: deepLink) {
-            return url
-        }
-        return URL(string: "glancewidget://action?widgetId=\(entry.data.widgetId)&type=tap")
+        GlanceWidgetActionLink.tap(widgetId: entry.data.widgetId, deepLinkUri: entry.data.deepLinkUri)
     }
 
     // MARK: - Dynamic Sizing
@@ -503,6 +500,7 @@ struct ChartWidget: Widget {
         .configurationDisplayName("Chart Widget")
         .description("Display data as line, bar, or sparkline charts. Perfect for trends, analytics, and metrics visualization.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .glancePushUpdates()
     }
 }
 

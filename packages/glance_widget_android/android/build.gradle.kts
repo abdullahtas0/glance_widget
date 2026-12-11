@@ -99,8 +99,12 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.runtime:runtime")
 
-    // Glance for app widgets
-    implementation("androidx.glance:glance-appwidget:1.2.0")
+    // Glance for app widgets. `api`, not `implementation`: the template
+    // receivers are public classes extending GlanceAppWidgetReceiver, and an
+    // app's release lint (lintVitalRelease, "Instantiatable") must be able to
+    // walk that hierarchy to BroadcastReceiver when the app's manifest names
+    // one of them.
+    api("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
 
     // Coroutines
@@ -117,8 +121,11 @@ dependencies {
 
     // JVM unit tests. The routing and formatting logic is kept free of Android
     // types on purpose, so these run without Robolectric or a device.
-    testImplementation("org.junit.jupiter:junit-jupiter:5.14.2")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.2")
+    // One BOM for jupiter, the launcher and vintage: they are released together
+    // and mixing their versions fails at discovery time, not at compile time.
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     // Composes a Glance widget at a chosen slot size and lets the test assert
     // on the resulting tree. The templates' layout decisions cannot be checked
@@ -126,8 +133,9 @@ dependencies {
     testImplementation("androidx.glance:glance-appwidget-testing:1.2.0")
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("androidx.test:core:1.7.0")
+    testImplementation("androidx.work:work-testing:2.11.2")
     testImplementation("junit:junit:4.13.2")
     // Glance's test harness and Robolectric are JUnit 4; the rest of this
     // module's tests are JUnit 5, so the platform needs both engines.
-    testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.14.2")
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
 }

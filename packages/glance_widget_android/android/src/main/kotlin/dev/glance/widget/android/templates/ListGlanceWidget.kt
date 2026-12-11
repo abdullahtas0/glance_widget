@@ -1,8 +1,6 @@
 package dev.glance.widget.android.templates
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -14,9 +12,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CheckBox
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.itemsIndexed
@@ -29,15 +25,17 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.glance.widget.android.CornerRadius
+import dev.glance.widget.android.GlancePreviewPublisher
+import dev.glance.widget.android.GlanceTemplateReceiver
 import dev.glance.widget.android.GlanceWidgetManager
 import dev.glance.widget.android.WidgetRemoval
 import dev.glance.widget.android.widgetColors
 import dev.glance.widget.android.ListItems
-import dev.glance.widget.android.ReportActionCallback
 import dev.glance.widget.android.ToggleListItemAction
 import dev.glance.widget.android.WidgetSizeClass
 import dev.glance.widget.android.WidgetSlots
 import dev.glance.widget.android.WidgetTypeScale
+import dev.glance.widget.android.WidgetTapIntent
 
 /**
  * List Widget - displays a list of items with optional checkboxes.
@@ -57,6 +55,11 @@ class ListGlanceWidget : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             ListWidgetContent(prefs)
         }
+    }
+
+    /** The picker preview on Android 15+, published by `GlancePreviewPublisher`. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { ListWidgetContent(GlancePreviewPublisher.listSample()) }
     }
 
     /**
@@ -206,16 +209,12 @@ private fun ListItemRow(
         modifier = GlanceModifier
             .fillMaxWidth()
             .padding(vertical = if (sizeClass == WidgetSizeClass.EXPANDED) 8.dp else 6.dp)
-            // Not a lambda action: that runs in a process the system may
-            // have started purely to deliver this tap, with no Flutter engine
-            // in it, so the event went to a null sink and vanished. A deep link
-            // still starts the activity -- the launch is the notification.
+            // Opens the app (or the deep link) and carries the row tap with
+            // it; the plugin reports it to Dart once the activity is up.
             .clickable(
-                if (deepLinkUri != null) {
-                    actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri)))
-                } else {
-                    ReportActionCallback.tapAt(widgetId, "itemTap", index)
-                }
+                WidgetTapIntent.action(
+                    LocalContext.current, widgetId, deepLinkUri, "itemTap", index
+                )
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -274,6 +273,6 @@ private fun ListItemRow(
 /**
  * Receiver for List Widget.
  */
-class ListWidgetReceiver : GlanceAppWidgetReceiver() {
+class ListWidgetReceiver : GlanceTemplateReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ListGlanceWidget()
 }

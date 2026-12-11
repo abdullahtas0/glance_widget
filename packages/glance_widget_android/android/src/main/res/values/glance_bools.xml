@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which templates appear in the widget picker. Every template is on by
+     default; to hide one, override its flag in the app's res/values, e.g.
+     <bool name="glance_enable_gauge">false</bool> -->
+<resources>
+    <bool name="glance_enable_simple">true</bool>
+    <bool name="glance_enable_progress">true</bool>
+    <bool name="glance_enable_list">true</bool>
+    <bool name="glance_enable_calendar">true</bool>
+    <bool name="glance_enable_image">true</bool>
+    <bool name="glance_enable_chart">true</bool>
+    <bool name="glance_enable_gauge">true</bool>
+
+    <!-- Android 11 and below start the configuration activity every time a
+         widget is placed. Set to true if the app has a configuration screen
+         to show then; otherwise placing a widget does not open the app.
+         Android 12+ only opens it when the user picks "reconfigure". -->
+    <bool name="glance_configure_on_place">false</bool>
+</resources>

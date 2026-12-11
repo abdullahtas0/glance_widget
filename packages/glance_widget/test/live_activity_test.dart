@@ -356,4 +356,144 @@ void main() {
       expect(log, isEmpty);
     });
   });
+
+  group('2.1 options', () {
+    test('start asks for a push token and sends the stale date and '
+        'relevance', () async {
+      mockIos();
+      final stale = DateTime.utc(2026, 12, 7, 18);
+
+      await platform.startLiveActivity(
+        activityId: 'order-1',
+        content: content,
+        pushUpdates: true,
+        options: LiveActivityOptions(staleDate: stale, relevanceScore: 50),
+      );
+
+      final args = Map<String, Object?>.from(log.single.arguments as Map);
+      expect(args['pushUpdates'], isTrue);
+      expect(args['staleDate'], stale.millisecondsSinceEpoch);
+      expect(args['relevanceScore'], 50);
+    });
+
+    test('a plain start sends none of them', () async {
+      mockIos();
+
+      await platform.startLiveActivity(activityId: 'order-1', content: content);
+
+      final args = Map<String, Object?>.from(log.single.arguments as Map);
+      expect(args.keys, unorderedEquals(['activityId', 'content']));
+    });
+
+    test('update carries an alert', () async {
+      mockIos();
+
+      await platform.updateLiveActivity(
+        activityId: 'order-1',
+        content: content,
+        options: const LiveActivityOptions(
+          alert: LiveActivityAlert(title: 'Arriving', body: 'Two minutes'),
+        ),
+      );
+
+      final args = Map<String, Object?>.from(log.single.arguments as Map);
+      expect(args['alert'], {'title': 'Arriving', 'body': 'Two minutes'});
+    });
+
+    test('a negative relevance score is refused before the channel', () async {
+      mockIos();
+
+      await expectLater(
+        platform.startLiveActivity(
+          activityId: 'order-1',
+          content: content,
+          options: const LiveActivityOptions(relevanceScore: -1),
+        ),
+        throwsA(isA<GlanceWidgetValidationException>()),
+      );
+      expect(log, isEmpty);
+    });
+
+    test('endAll sends the dismissal', () async {
+      mockIos();
+
+      await platform.endAllLiveActivities(
+        dismissal: LiveActivityDismissal.immediate,
+      );
+
+      expect(log.single.method, 'endAllLiveActivities');
+      expect(
+        Map<String, Object?>.from(log.single.arguments as Map)['dismissal'],
+        'immediate',
+      );
+    });
+
+    test(
+      'endAll on a platform without Live Activities is UnsupportedError',
+      () async {
+        mockUnimplemented();
+
+        await expectLater(
+          platform.endAllLiveActivities(),
+          throwsA(isA<UnsupportedError>()),
+        );
+      },
+    );
+  });
+
+  group('liveActivityEvents', () {
+    const tokens = 'glance_widget/live_activity_tokens';
+
+    tearDown(
+      () => messenger.setMockStreamHandler(const EventChannel(tokens), null),
+    );
+
+    test('reads token and state events', () async {
+      messenger.setMockStreamHandler(
+        const EventChannel(tokens),
+        MockStreamHandler.inline(
+          onListen: (arguments, events) {
+            events
+              ..success(<Object?, Object?>{
+                'type': 'pushToken',
+                'activityId': 'order-1',
+                'token': 'ab01',
+              })
+              ..success(<Object?, Object?>{
+                'type': 'pushToStartToken',
+                'token': 'ff',
+              })
+              ..success(<Object?, Object?>{
+                'type': 'state',
+                'activityId': 'order-1',
+                'state': 'dismissed',
+              })
+              ..endOfStream();
+          },
+        ),
+      );
+
+      final events = await platform.liveActivityEvents.toList();
+
+      expect(events.map((e) => e.type), [
+        LiveActivityEventType.pushToken,
+        LiveActivityEventType.pushToStartToken,
+        LiveActivityEventType.state,
+      ]);
+      expect(events[0].activityId, 'order-1');
+      expect(events[0].token, 'ab01');
+      expect(events[1].activityId, isNull);
+      expect(events[2].state, LiveActivityState.dismissed);
+    });
+
+    test('a state this version does not know is read as unknown', () {
+      final event = LiveActivityEvent.fromMap(<Object?, Object?>{
+        'type': 'state',
+        'activityId': 'a',
+        'state': 'teleported',
+      });
+
+      expect(event.state, LiveActivityState.unknown);
+    });
+  });
 }

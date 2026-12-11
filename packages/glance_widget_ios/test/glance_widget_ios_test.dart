@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glance_widget_ios/glance_widget_ios.dart';
@@ -46,6 +48,14 @@ void main() {
     test('registerWith installs itself as the platform instance', () {
       GlanceWidgetIos.registerWith();
       expect(GlanceWidgetPlatform.instance, isA<GlanceWidgetIos>());
+    });
+
+    // registerWith is only called by Flutter's generated registrant when the
+    // pubspec names this class as the dartPluginClass. Without it the default
+    // method channel stays installed and this class is dead code.
+    test('the pubspec registers this class with Flutter', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, contains('dartPluginClass: GlanceWidgetIos'));
     });
   });
 

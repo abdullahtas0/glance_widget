@@ -9,7 +9,8 @@ iOS implementation of the [`glance_widget`](https://pub.dev/packages/glance_widg
   at a different `widgetId` (long-press → Edit Widget)
 - **Instant updates** when app is in foreground (no budget limit!)
 - Theme support with dark/light modes
-- Widget tap actions sent back to Flutter
+- Widget taps sent back to Flutter, and buttons that run an App Intent without opening the app
+- Live Activities with push tokens, stale dates and alerts
 - Widget Push Updates support (iOS 26+)
 
 ## Requirements
@@ -32,7 +33,7 @@ This package is automatically included when you add `glance_widget` to your Flut
 
 ```yaml
 dependencies:
-  glance_widget: ^1.0.0
+  glance_widget: ^2.1.0
 ```
 
 Both CocoaPods and Swift Package Manager are supported; the same sources back
@@ -40,74 +41,22 @@ each of them, so no extra step is needed either way.
 
 ## Setup
 
-### 1. Create Widget Extension
+Run this from your Flutter project root:
 
-In Xcode:
-1. Open your iOS project (`ios/Runner.xcworkspace`)
-2. File → New → Target → Widget Extension
-3. Name it `GlanceWidgets`
-4. Uncheck "Include Configuration App Intent" (optional)
-
-### 2. Configure App Groups
-
-Both the main app and widget extension need the same App Group:
-
-1. Select your main app target → Signing & Capabilities → + Capability → App Groups
-2. Add: `group.com.yourcompany.yourapp`
-3. Select widget extension target → repeat steps 1-2 with the same group ID
-
-### 3. Configure URL Scheme
-
-In `ios/Runner/Info.plist`, add:
-
-```xml
-<key>CFBundleURLTypes</key>
-<array>
-    <dict>
-        <key>CFBundleURLSchemes</key>
-        <array>
-            <string>glancewidget</string>
-        </array>
-        <key>CFBundleURLName</key>
-        <string>com.yourcompany.yourapp.widget.action</string>
-    </dict>
-</array>
+```sh
+dart run glance_widget:setup --app-group group.com.yourcompany.yourapp
 ```
 
-### 4. Implement Widget Extension
+It adds the `GlanceWidgets` widget extension target to `ios/Runner.xcodeproj`,
+copies the ready-made templates for all seven widgets and the Live Activity
+into `ios/GlanceWidgets/`, writes the App Group entitlement and the
+`GlanceWidgetAppGroup` key for both targets, and sets the deployment target to
+iOS 17. Then pick your signing team for both targets in Xcode.
 
-Ready-made views for all seven templates ship with this package under
-[`example/ios/GlanceWidgets/`](example/ios/GlanceWidgets/) — copy them into your
-extension target rather than writing them by hand. The sketch below is only to
-show the shape of a provider:
-
-```swift
-import WidgetKit
-import SwiftUI
-
-struct SimpleWidgetProvider: TimelineProvider {
-    func placeholder(in context: Context) -> SimpleWidgetEntry {
-        SimpleWidgetEntry(date: Date(), title: "Title", value: "--")
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (SimpleWidgetEntry) -> Void) {
-        let entry = loadFromStorage()
-        completion(entry)
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleWidgetEntry>) -> Void) {
-        let entry = loadFromStorage()
-        // Use .never policy - updates only when app calls reloadTimelines
-        let timeline = Timeline(entries: [entry], policy: .never)
-        completion(timeline)
-    }
-
-    private func loadFromStorage() -> SimpleWidgetEntry {
-        let defaults = UserDefaults(suiteName: "group.com.yourcompany.yourapp")
-        // Load data from shared storage...
-    }
-}
-```
+Manual setup, and everything else about iOS, is in the main package's
+[iOS guide](https://github.com/abdullahtas0/glance_widget/blob/master/packages/glance_widget/doc/ios.md).
+No URL scheme is needed: a widget's tap URL always opens the app that contains
+it.
 
 ## Update Strategy
 
@@ -162,7 +111,7 @@ Body:
 
 1. The widget extension can't find data in shared storage
 2. Verify UserDefaults suite name matches App Group ID
-3. Try force refreshing: `GlanceWidget.forceRefreshAll()`
+3. Try force refreshing: `GlanceWidget.refreshAll()`
 
 ## More Information
 

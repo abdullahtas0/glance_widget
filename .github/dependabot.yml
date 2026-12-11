@@ -24,3 +24,14 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+    # jupiter, the platform launcher and vintage ship together and are pinned
+    # through one BOM, so they are bumped together too.
+    groups:
+      junit:
+        patterns:
+          - "org.junit*"
+    ignore:
+      # compose-bom 2026.09 and later require compileSdk 37 in every consumer
+      # app. That is a breaking change and waits for 3.0.0.
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: [">=2026.09.0"]
